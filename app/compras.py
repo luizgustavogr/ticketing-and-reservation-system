@@ -1,7 +1,9 @@
 """Regra de compra. É aqui que a disputa pelos ingressos acontece.
 
-As quatro versões fazem a mesma coisa de formas diferentes. A variável de
+As cinco versões fazem a mesma coisa de formas diferentes. A variável de
 ambiente ESTRATEGIA escolhe qual a API usa, para podermos compará-las.
+
+The default is none of these: it writes purchases in groups (app/batching.py).
 """
 
 import asyncio
@@ -15,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banco import criar_sessao, criar_sessao_direta
 from app.modelos import Evento, Pedido, Status
+from app.stock import AVAILABLE, take_from_shard
 
 MAX_TENTATIVAS = 20
 PRAZO_DA_RESERVA = timedelta(seconds=int(os.environ.get("RESERVA_SEGUNDOS", "120")))
@@ -151,17 +154,26 @@ async def comprar_otimista(
     raise MuitaDisputa
 
 
+async def buy_sharded(sessao: AsyncSession, evento_id: int, comprador: str, chave: str) -> Pedido:
+    """Like the atomic version, but each purchase locks only one shard of the stock."""
+    expira_em = datetime.now(UTC) + PRAZO_DA_RESERVA
+    pedido = await take_from_shard(sessao, evento_id, comprador, chave, expira_em)
+    # With the shards empty, only returned tickets are left, and those are in the event row.
+    return pedido or await comprar_atomico(sessao, evento_id, comprador, chave)
+
+
 ESTRATEGIAS = {
     "ingenuo": comprar_ingenuo,
     "atomico": comprar_atomico,
     "trava": comprar_com_trava,
     "otimista": comprar_otimista,
+    "sharded": buy_sharded,
 }
 
 
 def abrir_sessao(estrategia: str) -> AsyncSession:
-    """A atômica é um comando só e dispensa transação. As outras precisam dela."""
-    return criar_sessao_direta() if estrategia == "atomico" else criar_sessao()
+    """A atômica e a dividida são um comando só e dispensam transação."""
+    return criar_sessao_direta() if estrategia in ("atomico", "sharded") else criar_sessao()
 
 
 async def comprar(
@@ -173,7 +185,7 @@ async def comprar(
     # o esgotaram também estão visíveis, e "sem pedido" quer dizer mesmo esgotado.
     linha = (
         await sessao.execute(
-            select(Evento.disponiveis, Pedido)
+            select(AVAILABLE.label("disponiveis"), Pedido)
             .outerjoin(Pedido, Pedido.chave_idempotencia == chave)
             .where(Evento.id == evento_id)
         )

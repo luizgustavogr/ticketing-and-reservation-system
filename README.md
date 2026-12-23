@@ -11,6 +11,7 @@ O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobr
 ## Destaques
 
 - **Nenhum ingresso vendido a mais.** Com 5.000 compradores simultâneos para 500 ingressos, a primeira versão vendeu 5.000. A atual nunca passa de 500.
+- **From 352 to 3,190 tickets sold per second**, on the same computer and with no errors, by writing purchases in groups. The 95th percentile fell from 12.85 to 1.13 s. [How it was measured](#removing-the-database-bottleneck).
 - **Clique duplo não compra duas vezes.** Cada tentativa tem uma chave única, e repetir devolve o mesmo pedido.
 - **Aguenta quedas.** Em 5 testes com 5.000 pessoas, uma das APIs foi morta no meio da venda, cortando mais de mil compras. O Nginx refez todas em outra cópia, e ninguém recebeu erro. Com o RabbitMQ parado, as vendas continuaram.
 - **Lista de espera.** Se um pagamento é recusado, o ingresso vai direto para o próximo da fila.
@@ -126,7 +127,7 @@ flowchart LR
     R -->|expira reservas e estorna| B
 ```
 
-1. **Reserva:** a API baixa o estoque e grava o pedido em um único comando no banco. A pessoa sabe na hora se conseguiu.
+1. **Reserva:** a API junta as compras que chegam ao mesmo tempo e grava estoque e pedidos em uma única transação. A pessoa sabe na hora se conseguiu.
 2. **Pagamento:** as rotinas publicam o pedido no RabbitMQ, e o worker faz a cobrança. Se o pagamento falhar, ele tenta de novo até 5 vezes.
 3. **Resultado:** o pedido é confirmado. Se o pagamento for recusado ou o prazo de 2 minutos acabar, o ingresso vai para o primeiro da lista de espera ou volta ao estoque.
 
@@ -144,6 +145,23 @@ Compradores simultâneos disputando 500 ingressos. Tudo roda na mesma máquina, 
 
 O p95 é o tempo em que 95% das requisições foram respondidas. Ele varia bastante entre rodadas e com o que mais estiver aberto no computador. Os métodos e as medições completas estão em [cenarios.md](docs/cenarios.md).
 
+### Removing the database bottleneck
+
+With thousands of tickets on sale, every purchase waited for its turn to update the same row. Three solutions were built and compared: 5,000 people, 5,000 tickets, 4 API copies, 5 alternating rounds each, payments paused. Medians:
+
+| Version | Tickets sold per second | p95 | Errors |
+|---|---|---|---|
+| One purchase at a time (before) | 352 | 12.85 s | 0 |
+| Stock split into 16 shards | 430 | 10.54 s | 0 |
+| **Purchases written in groups (current)** | **3,190** | **1.13 s** | 0 |
+| Groups, with Redis in front | 2,200 | 1.65 s | 0 |
+
+Splitting the stock removed the lock but exposed the next limit: one disk confirmation per purchase. Groups solve both. Redis added a step without removing any work. To repeat, in Git Bash:
+
+```bash
+bash carga/benchmark.sh 5 atomico sharded batched redis   # about 12 minutes
+```
+
 ## Testes
 
 Regras do backend, com os serviços rodando (usam um banco separado; rode uma execução por vez):
@@ -151,6 +169,8 @@ Regras do backend, com os serviços rodando (usam um banco separado; rode uma ex
 ```powershell
 uv run pytest
 ```
+
+The tests of the Redis version are skipped if it is off. To include them, first run `docker compose --profile redis up -d redis`.
 
 Site:
 
@@ -187,6 +207,9 @@ npm --prefix frontend run demo
 ```
 app/          API, worker e rotinas
   compras.py    regra de compra e as versões comparadas
+  batching.py   purchases written in groups (the default)
+  stock.py      free tickets, and the stock split into shards
+  gate.py       Redis in front of the database (optional)
   espera.py     lista de espera
   pagamentos.py confirmação, recusa, expiração e estorno
   ao_vivo.py    atualizações das telas

@@ -29,9 +29,55 @@ O script para e derruba serviços do projeto durante os testes e religa tudo no 
 Durante a venda, pode aparecer por instantes uma pessoa cobrada sem ingresso: é o intervalo entre a
 cobrança e a confirmação do pedido. **Todos os cenários da seção seguinte passaram em todas as conferências.**
 
-## Resumo
+## Results with purchases in groups (current code)
 
-Execução de 23/12/2026 com o código atual, uma rodada por cenário. `api-morta` (5 rodadas) e `api-sumida` (2) foram refeitos depois da correção do
+Run on 2026-12-23, one round per scenario and three of `api-morta`. Every check above passed in all of them, with no errors.
+"Before" is the p95 of the previous version, in the next section.
+
+| Scenario | People | Tickets | Reserved | Confirmed | Declined | Expired | Left over | p95 | Before |
+|---|---|---|---|---|---|---|---|---|---|
+| `normal` | 5,000 | 500 | 504 | 453 | 51 | 0 | 47 | 0.61 s | 5.62 s |
+| `lista-espera` | 5,000 | 500 | 548 | **500** | 48 | 0 | **0** | 6.88 s | 12.73 s |
+| `muitas-recusas` | 1,000 | 200 | 404 | **200** | 204 | 0 | **0** | 0.83 s | 2.58 s |
+| `sobra-ingresso` | 300 | 1,000 | 300 | 268 | 32 | 0 | 732 | 0.12 s | 0.67 s |
+| `clique-duplo` | 2,500 (2 clicks) | 500 | 509 | 465 | 44 | 0 | 35 | 1.30 s | 7.13 s |
+| `api-morta` | 5,000 | 500 | 506 to 528 | 450 to 482 | 41 to 56 | 0 | 18 to 50 | 1.48 to 5.12 s | 13.58 s |
+| `api-sumida` | 1,000 | 500 | 527 | 470 | 57 | 0 | 30 | 5.07 s | 5.18 s |
+| `fila-parada` | 1,000 | 500 | 500 | 451 | 49 | 0 | 49 | 0.30 s | 1.39 s |
+| `worker-morto` | 1,000 | 500 | 500 | 455 | 45 | 0 | 45 | 0.20 s | 1.66 s |
+| `sem-worker` | 200 | 100 | 100 | 0 | 0 | 100 | 100 | 0.12 s | 0.77 s |
+| `pagamento-fora` | 50 | 100 | 50 | 0 | 0 | 50 | 100 | 0.10 s | 0.31 s |
+
+- **Joining the waitlist is now the slowest path.** It still writes one person at a time.
+- **About 5 s in `api-morta` and `api-sumida`** is the time Nginx waits before giving up on a copy that vanished.
+- **`api-morta` had to change.** The sale now ends before the fixed moment in which the copy was killed, so the first run
+  passed without testing anything. The copy now dies as soon as the first order is saved. In the three rounds,
+  1,151 to 2,308 failed attempts were retried in another copy.
+
+## Removing the database bottleneck
+
+`bash carga/benchmark.sh ROUNDS strategy...` alternates the versions, with payments paused. No errors in any round.
+"Per second" goes from the first order saved to the last.
+
+5,000 people, 5,000 tickets, 5 rounds each. Median, with the range in parentheses:
+
+| Version | Tickets per second | p95 | Main waits in the database |
+|---|---|---|---|
+| `atomico`: one at a time | 352 (347 to 360) | 12.85 s (12.39 to 13.16) | Locks, about 90% |
+| `sharded`: 16 shards | 430 (400 to 445) | 10.54 s (10.01 to 10.77) | Disk confirmation |
+| **`batched`: in groups (default)** | **3,190** (2,743 to 3,557) | **1.13 s** (0.87 to 1.28) | Few samples: too short |
+| `redis`: groups, with Redis in front | 2,200 (1,762 to 2,244) | 1.65 s (1.50 to 2.12) | Few samples: too short |
+
+5,000 people, 500 tickets, 3 rounds each: p95 of 4.49 s with `atomico`, 1.21 s with `batched` and 1.29 s with `redis`.
+
+Number of shards, 3 rounds each: 4 gave 400 to 474 per second, 16 gave 320 to 461, and 64 gave 367 to 449. The ranges overlap.
+
+**Limit not found.** With 10,000 people, the load generator alone used up the memory of the computer, and the test was
+stopped. Going further needs a second machine to generate the load.
+
+## Resumo da versão anterior (compras gravadas uma a uma)
+
+Execução de 23/12/2026, uma rodada por cenário. `api-morta` (5 rodadas) e `api-sumida` (2) foram refeitos depois da correção do
 [problema 21](problemas.md#21-às-vezes-centenas-de-erros-quando-uma-api-caía); a tabela mostra a primeira de cada.
 
 | Cenário | Pessoas | Ingressos | Reservas | Confirmados | Recusados | Expirados | Sobraram | Erros | p95 |
@@ -181,6 +227,9 @@ Rodados em versões antigas do código, então servem de histórico.
 - Entrar na fila no instante em que um ingresso volta: a pessoa descobre que pode comprar.
 - Desistir no instante em que ganha o ingresso: não perde o ingresso.
 - Desistir do pedido de outra pessoa: recusado.
+- Groups of purchases: exact stock with four processes at once, one order per key, and one invalid purchase does not take down the group.
+- Database down during a group: everyone in it gets the error at once.
+- Redis: exact stock, a returned ticket reopens the sale, and sales continue without it.
 
 `npm --prefix frontend test` verifica as telas:
 
@@ -191,5 +240,6 @@ Rodados em versões antigas do código, então servem de histórico.
 ## O que ainda não foi testado
 
 - Milhares de telas ao vivo abertas ao mesmo tempo. Só foram usadas algumas.
+- More than 5,000 simultaneous people.
 - Carga vinda de outra máquina, pela rede.
 - Queda do PostgreSQL durante a venda.
