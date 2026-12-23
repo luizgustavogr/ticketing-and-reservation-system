@@ -150,7 +150,7 @@ def test_ninguem_espera_com_ingresso_livre_mesmo_com_tudo_ao_mesmo_tempo():
             for _ in range(10):
                 await reservar(evento)
 
-            async def entrar():
+            async def entrar(evento=evento):
                 chave = str(uuid4())
                 try:
                     return (await esperar(evento, chave))[0], chave

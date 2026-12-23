@@ -129,9 +129,7 @@ async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: i
 async def desistir(sessao: AsyncSession, pedido_id: int, chave: str) -> None:
     """A chave prova que o pedido é de quem está pedindo. Repetir não tem efeito."""
     evento_id = await sessao.scalar(
-        select(Pedido.evento_id).where(
-            Pedido.id == pedido_id, Pedido.chave_idempotencia == chave
-        )
+        select(Pedido.evento_id).where(Pedido.id == pedido_id, Pedido.chave_idempotencia == chave)
     )
     if evento_id is None:
         raise PedidoNaoEncontrado

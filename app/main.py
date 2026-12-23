@@ -3,7 +3,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Response
+from fastapi import Depends, FastAPI, Header, Path, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -107,9 +107,7 @@ async def saude():
 
 
 @app.get("/eventos")
-async def listar_eventos(
-    sessao: SessaoDasTelas, limite: Annotated[int, Query(ge=1, le=100)] = 20
-):
+async def listar_eventos(sessao: SessaoDasTelas, limite: Annotated[int, Query(ge=1, le=100)] = 20):
     return await ver_eventos(sessao, limite=limite)
 
 

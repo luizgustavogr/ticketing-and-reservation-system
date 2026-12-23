@@ -1,0 +1,41 @@
+# Atualizações mensais das dependências, agrupadas para não encher o repositório de
+# pull requests. Versões maiores vêm separadas, porque podem exigir mudanças no código.
+# Vulnerabilidades não esperam o mês: o workflow Segurança confere toda semana.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Imagens base dos dois Dockerfiles.
+  - package-ecosystem: docker
+    directories: [/, /frontend]
+    schedule: { interval: monthly }
+    groups:
+      docker:
+        patterns: ["*"]
+
+  # Postgres, RabbitMQ e k6.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      compose:
+        update-types: [minor, patch]

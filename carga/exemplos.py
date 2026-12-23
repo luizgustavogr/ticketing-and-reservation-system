@@ -42,8 +42,8 @@ with ThreadPoolExecutor(16) as executor:
             # list() espera todas as compras terminarem antes de formar a fila.
             list(
                 executor.map(
-                    lambda i, a=acao: enviar(
-                        f"/eventos/{evento['id']}/{a}", {"comprador": f"exemplo-{i}"}
+                    lambda i, e=evento, a=acao: enviar(
+                        f"/eventos/{e['id']}/{a}", {"comprador": f"exemplo-{i}"}
                     ),
                     range(quantidade),
                 )

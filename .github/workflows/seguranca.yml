@@ -1,0 +1,43 @@
+# Vulnerabilidades conhecidas nas dependências. Roda também toda semana, porque uma
+# falha pode ser descoberta em um pacote que já usamos, sem nenhuma mudança nossa.
+# Só confere o que vai para o ar; ferramentas de desenvolvimento ficam de fora.
+name: Segurança
+
+on:
+  pull_request:
+    paths:
+      - uv.lock
+      - pyproject.toml
+      - frontend/package-lock.json
+      - .github/workflows/seguranca.yml
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * 1" # segundas, 6h em São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv export --frozen --no-dev --no-emit-project --format requirements-txt > requirements.txt
+      - run: uvx pip-audit --requirement requirements.txt --disable-pip --progress-spinner off
+
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev --audit-level=high

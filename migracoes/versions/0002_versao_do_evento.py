@@ -1,4 +1,5 @@
 """Adiciona a versão do evento, usada pela estratégia otimista"""
+
 import sqlalchemy as sa
 from alembic import op
 

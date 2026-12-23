@@ -1,4 +1,5 @@
 """Cria eventos e pedidos"""
+
 import sqlalchemy as sa
 from alembic import op
 

@@ -149,6 +149,13 @@ bash carga/cenarios.sh             # todos
 bash carga/cenarios.sh api-morta   # só um
 ```
 
+No GitHub, cada mudança passa por estilo, testes, uma venda simulada com o sistema inteiro e buscas por falhas de segurança (`.github/workflows`). Antes de enviar, confira o estilo:
+
+```powershell
+uv run ruff check .
+uv run ruff format .
+```
+
 ## Desenvolver só o site
 
 Um servidor simulado permite mexer nas telas sem Docker:

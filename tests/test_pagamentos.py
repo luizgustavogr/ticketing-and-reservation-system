@@ -22,9 +22,7 @@ def provedor_previsivel(monkeypatch):
 
 async def reservar(evento_id):
     async with abrir_sessao("atomico") as sessao:
-        pedido, _ = await comprar(
-            "atomico", sessao, evento_id, "ana", str(uuid4())
-        )
+        pedido, _ = await comprar("atomico", sessao, evento_id, "ana", str(uuid4()))
         return pedido.id
 
 
