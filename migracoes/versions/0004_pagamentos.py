@@ -1,4 +1,5 @@
 """Situação do pedido, prazo da reserva, outbox e cobranças"""
+
 import sqlalchemy as sa
 from alembic import op
 

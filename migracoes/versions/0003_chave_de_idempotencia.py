@@ -1,4 +1,5 @@
 """Um pedido por chave de idempotência"""
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -13,9 +14,7 @@ def upgrade() -> None:
     # Pedidos antigos não têm chave: recebem uma única, derivada do id.
     op.execute("UPDATE pedidos SET chave_idempotencia = 'legado-' || id")
     op.alter_column("pedidos", "chave_idempotencia", nullable=False)
-    op.create_unique_constraint(
-        "pedidos_chave_idempotencia_key", "pedidos", ["chave_idempotencia"]
-    )
+    op.create_unique_constraint("pedidos_chave_idempotencia_key", "pedidos", ["chave_idempotencia"])
 
 
 def downgrade() -> None:

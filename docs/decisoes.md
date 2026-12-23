@@ -27,3 +27,4 @@
 | Atualização ao vivo | SSE, com uma consulta por segundo por API | Mais simples que WebSocket; reconecta sozinho | Uma conexão aberta por tela |
 | Prova de dono do pedido | A chave da tentativa | Não exige login | Só dá para desistir na aba em que o pedido foi feito |
 | Compra sem resposta | O site insiste nela antes de oferecer a espera | A compra pode ter funcionado, e a pessoa acabaria com dois ingressos | Um clique a mais para quem realmente ficou de fora |
+| Proteção do repositório | A mesma do analyst-b3: `main` só por pull request com os testes passando, CodeQL, auditoria e Dependabot | Código quebrado não chega à `main`, e ninguém apaga o histórico | Toda mudança espera alguns minutos de testes |

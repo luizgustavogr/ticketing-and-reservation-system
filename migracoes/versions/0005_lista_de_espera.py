@@ -1,4 +1,5 @@
 """Lista de espera: pedidos sem prazo e índices da fila e das telas"""
+
 import sqlalchemy as sa
 from alembic import op
 

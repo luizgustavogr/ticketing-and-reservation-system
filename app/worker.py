@@ -34,7 +34,10 @@ async def principal() -> None:
                     destino = MORTAS if tentativas >= MAX_TENTATIVAS else ESPERA
                     log.warning(
                         "pedido=%r tentativa=%d destino=%s erro=%r",
-                        mensagem.body, tentativas, destino, erro,
+                        mensagem.body,
+                        tentativas,
+                        destino,
+                        erro,
                     )
                     await publicar(canal, destino, mensagem.body, tentativas)
 

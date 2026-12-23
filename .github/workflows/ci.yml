@@ -1,0 +1,86 @@
+# Estilo, testes e uma venda de verdade, em todo pull request e na main.
+# Não usa segredos: o pagamento é simulado e as senhas são as locais de exemplo.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Um envio mais novo na mesma branch cancela a execução que ficou velha.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: docker compose up -d --wait postgres
+      - run: uv sync --frozen
+      - run: uv run --no-sync pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  # O sistema inteiro no Docker, como no README, com uma venda pequena no fim.
+  # Pega o que os outros não veem: Dockerfile, Nginx, filas e migrações.
+  venda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build --wait
+      - name: Site e API respondem
+        run: |
+          curl -fsS http://127.0.0.1:8010/ | grep -q '<div id="raiz">'
+          curl -fsS http://127.0.0.1:8010/api/saude
+      - name: 300 pessoas disputam 100 ingressos
+        env:
+          COMPRADORES: 300
+          INGRESSOS: 100
+          ESPERA: 1
+        run: |
+          chmod 777 carga/relatorios # o k6 roda com outro usuário
+          docker compose run --rm -T --no-deps k6 2>&1 | tee venda.txt
+          resultado=$(grep 'AUDITORIA FINAL' venda.txt | tr -d '\\')
+          for esperado in '"consistente":true' '"confirmados":100,' '"vendidos_a_mais":0' '"cobrados_sem_ingresso":0'; do
+            echo "$resultado" | grep -qF "$esperado" || { echo "::error::faltou $esperado"; exit 1; }
+          done
+      - name: Logs do sistema
+        if: failure()
+        run: docker compose logs --no-color --tail 100
