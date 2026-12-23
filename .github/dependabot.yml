@@ -39,3 +39,7 @@ updates:
     groups:
       compose:
         update-types: [minor, patch]
+    ignore:
+      # Uma versão maior não abre os dados gravados pela anterior: exige migração manual.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

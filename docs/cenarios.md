@@ -9,7 +9,7 @@ rodada para outra, porque o pagamento simulado recusa 10% e falha em 10% das vez
 **Para repetir**, no Git Bash:
 
 ```bash
-bash carga/cenarios.sh              # todos, em cerca de 6 minutos
+bash carga/cenarios.sh              # todos, em cerca de 7 minutos
 bash carga/cenarios.sh api-morta    # só um
 ```
 
@@ -31,7 +31,8 @@ cobrança e a confirmação do pedido. **Todos os cenários da seção seguinte 
 
 ## Resumo
 
-Execução de 23/12/2026 com o código atual, uma rodada por cenário (`api-morta` teve duas; a tabela mostra a primeira).
+Execução de 23/12/2026 com o código atual, uma rodada por cenário. `api-morta` (5 rodadas) e `api-sumida` (2) foram refeitos depois da correção do
+[problema 21](problemas.md#21-às-vezes-centenas-de-erros-quando-uma-api-caía); a tabela mostra a primeira de cada.
 
 | Cenário | Pessoas | Ingressos | Reservas | Confirmados | Recusados | Expirados | Sobraram | Erros | p95 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -40,7 +41,8 @@ Execução de 23/12/2026 com o código atual, uma rodada por cenário (`api-mort
 | [`muitas-recusas`](#muitas-recusas) | 1.000 | 200 | 392 | **200** | 192 | 0 | **0** | 0 | 2,58 s |
 | [`sobra-ingresso`](#sobra-ingresso) | 300 | 1.000 | 300 | 273 | 27 | 0 | 727 | 0 | 0,67 s |
 | [`clique-duplo`](#clique-duplo) | 2.500 (2 cliques) | 500 | 528 | 489 | 39 | 0 | 11 | 0 | 7,13 s |
-| [`api-morta`](#api-morta) | 5.000 | 500 | 530 | 485 | 45 | 0 | 15 | 0 | 5,48 s |
+| [`api-morta`](#api-morta) | 5.000 | 500 | 547 | 496 | 51 | 0 | 4 | 0 | 13,58 s |
+| [`api-sumida`](#api-sumida) | 1.000 | 500 | 520 | 474 | 46 | 0 | 26 | 0 | 5,18 s |
 | [`fila-parada`](#fila-parada) | 1.000 | 500 | 500 | 452 | 48 | 0 | 48 | 0 | 1,39 s |
 | [`worker-morto`](#worker-morto) | 1.000 | 500 | 508 | 443 | 65 | 0 | 57 | 0 | 1,66 s |
 | [`sem-worker`](#sem-worker) | 200 | 100 | 100 | 0 | 0 | 100 | 100 | 0 | 0,77 s |
@@ -88,7 +90,13 @@ Isso só acontece nos cenários em que ninguém entra na lista de espera.
 
 - **Situação:** uma das 4 cópias da API é morta à força no meio da venda.
 - **Esperado:** ninguém perceber.
-- **Resultado:** nenhum erro para 5.000 pessoas em 2 rodadas. A queda cortou 1.154 e 1.090 requisições, segundo o log do Nginx, que refez todas em outra cópia. Na primeira rodada, 14 compras já tinham sido gravadas quando a cópia caiu: a outra devolveu as mesmas compras em vez de vender outros ingressos.
+- **Resultado:** nenhum erro em 5 rodadas de 5.000 pessoas, com p95 de 8,19 a 13,58 s. Cada queda cortou de 1.122 a 2.249 tentativas, segundo o log do Nginx, que refez todas em outra cópia. Até 19 compras por rodada já tinham sido gravadas quando a cópia caiu: a outra devolveu as mesmas compras em vez de vender outros ingressos.
+
+### api-sumida
+
+- **Situação:** uma cópia não responde às conexões e some da rede no meio da venda.
+- **Esperado:** quem estava esperando por ela ser atendido por outra.
+- **Resultado:** cerca de 200 pessoas esperaram 5 s e foram atendidas, sem erros, em 2 rodadas.
 
 ### fila-parada
 
