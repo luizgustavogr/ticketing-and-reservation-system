@@ -173,3 +173,35 @@ test('o painel sem id troca sozinho para o evento mais novo', async () => {
   expect(FonteFalsa.abertas.map((f) => f.url)).toEqual(['/api/eventos/8/ao-vivo'])
   expect(caixa.querySelector('.letreiro strong')!.textContent).toBe('–')
 })
+
+test('the home page features the newest event on sale and filters the wall', async () => {
+  const list: Evento[] = [
+    { ...evento, id: 9, nome: 'Samba', disponiveis: 0, em_espera: 4 },
+    { ...evento, id: 8, nome: 'Teatro' },
+    { ...evento, id: 7, nome: 'Show' },
+  ]
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(list)))
+  await abrir('/')
+  const wall = () => [...caixa.querySelectorAll('.wall h2')].map((h) => h.textContent)
+  expect(caixa.querySelector('.featured h2')!.textContent).toBe('Teatro')
+  expect(wall()).toEqual(['Samba', 'Teatro', 'Show'])
+  expect(caixa.textContent).toContain('4 na lista de espera')
+  await clicar('À venda')
+  expect(wall()).toEqual(['Teatro', 'Show'])
+  await digitar('SHO')
+  expect(wall()).toEqual(['Show'])
+  await clicar('Lista de espera')
+  expect(caixa.textContent).toContain('Nenhum evento encontrado')
+})
+
+test('my tickets lists the orders made in this tab, and one missing order hides no other', async () => {
+  sessionStorage.setItem('pedido:42', 'a')
+  sessionStorage.setItem('pedido:43', 'b')
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, options?: RequestInit) =>
+    url.includes('/pedidos/43') ? new Response('{}', { status: 404 }) : answer(url, options),
+  )
+  await abrir('/meus-ingressos')
+  expect([...caixa.querySelectorAll('.stub a')].map((a) => a.getAttribute('href'))).toEqual(['/pedidos/42'])
+  expect(caixa.textContent).toContain('Reservado')
+})

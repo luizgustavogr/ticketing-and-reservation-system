@@ -37,3 +37,8 @@
 | Stock split into shards | Built, measured and kept only for comparison | 22% faster, against 806% with groups | A table and a strategy that production does not use |
 | Redis in front of the database | Built, measured and off by default | No gain in either case measured: groups already answer "sold out" cheaply | Would be worth revisiting with many more API copies |
 | Who confirms a sale | Always Postgres, after saving to disk | A crash never loses a ticket someone was told they had | Confirming from memory would be faster |
+| Look of the site | A wall of posters: a neutral page, and each event brings its own colors | Different from the usual template, and the event is what stands out | Strong colors leave little room for other highlights |
+| Event images | Drawn by the code from the name | No uploads, no copyright issues, and every new event looks finished | Two events with the same name look the same |
+| Live panel | An audience that fills up from the stage | Shows the sale at a glance; the exact numbers are below it | Above 600 tickets, each dot is worth more than one |
+| Fonts | Anybody and Instrument Sans, free and served by the site itself | No request to third parties, which protects visitors | About 115 KB on the first visit |
+| My tickets | Only the orders made in that tab | There is no login yet | Closing the tab loses the list, not the tickets |

@@ -2,6 +2,7 @@ import { Link, NavLink, Route, Routes, useParams } from 'react-router-dom'
 import { TelaEvento } from './telas/TelaEvento'
 import { TelaEventos } from './telas/TelaEventos'
 import { TelaPainel } from './telas/TelaPainel'
+import { MyTickets } from './telas/MyTickets'
 import { TelaPedido } from './telas/TelaPedido'
 
 function NaoEncontrada() {
@@ -30,13 +31,14 @@ export function App() {
       </a>
       <header className="topo">
         <Link className="marca" to="/">
-          Tickets Manager
+          Tickets <span>Manager</span>
         </Link>
         <nav aria-label="Principal">
           <NavLink to="/" end>
             Eventos
           </NavLink>
-          <NavLink to="/ao-vivo">Painel ao vivo</NavLink>
+          <NavLink to="/ao-vivo">Ao vivo</NavLink>
+          <NavLink to="/meus-ingressos">Meus ingressos</NavLink>
         </nav>
       </header>
       <main id="conteudo" tabIndex={-1}>
@@ -46,6 +48,7 @@ export function App() {
           <Route path="/pedidos/:id" element={<ComId Tela={TelaPedido} />} />
           <Route path="/ao-vivo" element={<TelaPainel id={null} />} />
           <Route path="/ao-vivo/:id" element={<ComId Tela={TelaPainel} />} />
+          <Route path="/meus-ingressos" element={<MyTickets />} />
           <Route path="*" element={<NaoEncontrada />} />
         </Routes>
       </main>

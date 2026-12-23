@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listarEventos } from '../api'
-import { numero, Rolo, SinalDaConexao } from '../componentes'
+import { numero, SinalDaConexao } from '../componentes'
 import { useAoVivo, useRepetir, useTitulo } from '../ganchos'
+import { Hall, Pace } from '../Hall'
 import { NOME_DO_STATUS, type Resumo } from '../tipos'
 
 /** Sem id, acompanha o evento mais novo e troca sozinho quando surge outro. */
@@ -57,9 +58,10 @@ function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
         </span>
       </div>
 
-      {r && <Rolo {...r} />}
+      {r && <Hall summary={r} />}
 
       <div className="painel-base">
+        <Pace summary={r} />
         {contadores && (
           <dl className="contadores">
             {contadores.map((c) => (
@@ -86,7 +88,7 @@ function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
           )}
         </div>
       </div>
-      <Link className="ligacao" to={`/eventos/${id}`}>
+      <Link className="botao" to={`/eventos/${id}`}>
         Comprar neste evento
       </Link>
     </section>

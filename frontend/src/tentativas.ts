@@ -61,4 +61,16 @@ export function encerrarTentativa(acao: Acao, eventoId: number, pedidoId?: numbe
   gravar(nomeDaTentativa(acao, eventoId), null)
 }
 
+/** Orders made in this tab, newest first. */
+export function myOrders(): number[] {
+  let names = [...memoria.keys()]
+  try {
+    names = names.concat(Object.keys(sessionStorage))
+  } catch {
+    // storage is blocked: only what is in memory
+  }
+  const ids = names.flatMap((name) => /^pedido:(\d+)$/.exec(name)?.[1] ?? []).map(Number)
+  return [...new Set(ids)].sort((a, b) => b - a)
+}
+
 export const chaveDoPedido = (pedidoId: number) => ler(`pedido:${pedidoId}`)
