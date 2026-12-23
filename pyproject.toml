@@ -19,6 +19,7 @@ package = false
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=8",
     "ruff>=0.17.8",
 ]

@@ -195,6 +195,12 @@ uv run ruff check .
 uv run ruff format .
 ```
 
+Security, with everything running. It attacks the local copy as a visitor would:
+
+```powershell
+uv run python carga/security.py
+```
+
 ## Desenvolver só o site
 
 Um servidor simulado permite mexer nas telas sem Docker:
@@ -236,4 +242,5 @@ tests/        testes do backend
 
 ## Próximos passos
 
+- HTTPS, and passwords other than the example ones, before putting it on the internet
 - Login e pagamento de verdade: hoje qualquer pessoa pode criar eventos, e o comprador é só um nome

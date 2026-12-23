@@ -35,6 +35,10 @@ export function interpretar(acao: Acao, status: number, corpo: unknown): Resulta
   if (status === 503) {
     return { tipo: 'incerto', mensagem: 'Muita procura neste momento. Tente de novo em instantes.' }
   }
+  if (status === 429) {
+    // This one was not even looked at, but an earlier try with the same key may have worked.
+    return { tipo: 'incerto', mensagem: 'Muitas tentativas seguidas. Espere alguns segundos.' }
+  }
   if (status >= 500) {
     return { tipo: 'incerto', mensagem: 'O servidor não conseguiu responder.' }
   }

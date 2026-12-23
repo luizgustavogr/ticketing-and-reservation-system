@@ -32,6 +32,10 @@ essa solução foi escolhida. O mais recente fica no fim.
 | 25 | [A retry could hear "sold out" with a ticket in hand](#25-a-retry-could-hear-sold-out-with-a-ticket-in-hand) | Solved |
 | 26 | [A benchmark round sold nothing](#26-a-benchmark-round-sold-nothing) | Solved |
 | 27 | [A failure test passed without a failure](#27-a-failure-test-passed-without-a-failure) | Solved |
+| 28 | [One script could buy every ticket](#28-one-script-could-buy-every-ticket) | Reduced |
+| 29 | [An invalid character caused an error 500](#29-an-invalid-character-caused-an-error-500) | Solved |
+| 30 | [The API redirected to any address](#30-the-api-redirected-to-any-address) | Solved |
+| 31 | [The browser received no protection rules](#31-the-browser-received-no-protection-rules) | Solved |
 
 ---
 
@@ -247,3 +251,32 @@ encontra tudo esgotado não espera trava nenhuma. Se a regra de compra ficar com
 - **Why:** the copy was killed at a fixed moment, 3 s into the sale. Sales became 9 times faster and now last about a second.
 - **Solution:** kill the copy as soon as the first order is saved, and print how many attempts had to be retried. Zero means the scenario tested nothing.
 - **What it taught:** after a big speed gain, check whether the tests still reach what they are meant to test.
+
+## 28. One script could buy every ticket
+
+- **What went wrong:** in the security test, a single script bought 200 of 200 tickets, created 100 events and kept 300 live screens open.
+- **Why:** nothing limited how much one visitor could ask for.
+- **Solution:** Nginx limits each address to 10 purchases per second, 10 new events per minute and 100 live screens. Above that, the answer is 429, and the site asks the person to wait and retries with the same key.
+- **Why this solution:** it stops the request before it costs anything to the API. Load tests use port 8011, which has no limit and is reachable only from this computer.
+- **What is left:** whoever has many addresses, or patience, still gets through. A real limit of tickets per person needs login.
+
+## 29. An invalid character caused an error 500
+
+- **What went wrong:** a buyer named with a null character, or a capacity of `1e400`, was answered with "Internal Server Error".
+- **Why:** Postgres does not store some characters that JSON accepts. For the number, the API refused it but failed while writing the refusal, which repeated the infinite value.
+- **Solution:** the API checks names before the database, and its refusals no longer repeat what was sent. Names made only of spaces are refused too.
+- **Why this solution:** a 500 hides real failures among invalid requests, and makes the site offer a retry that would never work.
+
+## 30. The API redirected to any address
+
+- **What went wrong:** `/api/eventos/`, with a slash at the end, redirected to the host named in the request, such as `http://evil.test/eventos`.
+- **Why:** the framework fixes the slash with a redirect, and builds the address from a header that the visitor controls.
+- **Solution:** that automatic redirect is off, and the address answers 404.
+- **Why this solution:** nothing on the site uses the slash at the end. The redirect was also wrong, because it lost the `/api`.
+
+## 31. The browser received no protection rules
+
+- **What went wrong:** another page could show the site inside a frame to trick someone into clicking, and an injected script would have no second barrier.
+- **Why:** Nginx sent none of the security headers.
+- **Solution:** the headers forbid frames and only allow scripts, styles and fonts from the site itself. The Nginx version is hidden, and the API no longer runs as root in its container.
+- **Why this solution:** no injection was found, since React writes names as plain text. This limits the damage if one ever appears.
