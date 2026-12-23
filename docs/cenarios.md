@@ -210,6 +210,25 @@ Rodados em versões antigas do código, então servem de histórico.
 | Com chave de idempotência | 200 pessoas com clique duplo | 200 vendas |
 | RabbitMQ, 1 API sem Nginx | 5.000 pessoas, 500 ingressos | 571 reservas, 71 recusados, 500 confirmados |
 
+## Security
+
+`uv run python carga/security.py` attacks the running system as a visitor would. Run on 2026-12-23, first against the
+version without protections:
+
+| Attack | Before | Now |
+|---|---|---|
+| One script buying 200 tickets at once | Got all 200 | Stopped by the limit |
+| Creating events in bulk | 100 of 100 | At most 6 at once, then 10 per minute |
+| Hundreds of live screens from one address | 300 open | 100 |
+| Null character or infinite number | Error 500 | Refused |
+| Redirect to another site | Possible | Refused |
+| Showing the site inside another page | Possible | Refused by the browser |
+| SQL injection, scripts in names, files of the server, posting from another site | Refused | Refused |
+| Using or cancelling the order of someone else | Refused | Refused |
+
+Dependencies have no known vulnerabilities (`pip-audit` and `npm audit`), and no secret was found in the Git history.
+The attacks leave events named "security" behind.
+
 ## Casos cobertos por testes automatizados
 
 `uv run pytest` verifica situações difíceis de acertar em um teste de carga:

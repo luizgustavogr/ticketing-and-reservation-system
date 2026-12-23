@@ -42,3 +42,6 @@
 | Live panel | An audience that fills up from the stage | Shows the sale at a glance; the exact numbers are below it | Above 600 tickets, each dot is worth more than one |
 | Fonts | Anybody and Instrument Sans, free and served by the site itself | No request to third parties, which protects visitors | About 115 KB on the first visit |
 | My tickets | Only the orders made in that tab | There is no login yet | Closing the tab loses the list, not the tickets |
+| Limit per visitor | By address, in Nginx: 10 purchases per second | Stops scripts before they reach the API | People sharing an address share the limit; tickets per person still needs login |
+| Load tests | A port without limits, reachable only from this computer | The tests simulate thousands of people from a single address | One more port, which must never be exposed |
+| Order page | Anyone with the number can see it | It shows no name or payment, and there is no login yet | Sequential numbers reveal how many orders exist |

@@ -9,6 +9,7 @@ test.each([
   ['espera', 409, 'ha-ingressos'],
   ['compras', 503, 'incerto'],
   ['compras', 502, 'incerto'],
+  ['compras', 429, 'incerto'],
   ['espera', 404, 'erro'],
   ['espera', 422, 'erro'],
 ] as const)('%s com status %i vira %s', (acao, status, tipo) => {
