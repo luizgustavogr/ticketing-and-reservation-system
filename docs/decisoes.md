@@ -28,3 +28,7 @@
 | Prova de dono do pedido | A chave da tentativa | Não exige login | Só dá para desistir na aba em que o pedido foi feito |
 | Compra sem resposta | O site insiste nela antes de oferecer a espera | A compra pode ter funcionado, e a pessoa acabaria com dois ingressos | Um clique a mais para quem realmente ficou de fora |
 | Proteção do repositório | A mesma do analyst-b3: `main` só por pull request com os testes passando, CodeQL, auditoria e Dependabot | Código quebrado não chega à `main`, e ninguém apaga o histórico | Toda mudança espera alguns minutos de testes |
+| Metrics | Prometheus and Grafana, started only on request | Free, the market standard, and shows the bottleneck while the sale happens | About 400 MB of memory while running |
+| Where metrics are served | A separate port, reachable only inside Docker | Visitors of the site cannot read them | One more port per process |
+| Collection interval | 2 seconds instead of the usual 15 | A sale lasts seconds; 15 would show two or three points | More data stored, so only 7 days are kept |
+| Repository language | English for everything new | Same as analyst-b3, and reaches more readers | Older parts remain in Portuguese |

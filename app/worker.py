@@ -6,6 +6,7 @@ import logging
 import aio_pika
 
 from app.fila import ESPERA, MORTAS, RABBITMQ_URL, declarar_filas, publicar
+from app.metrics import PAYMENTS, serve_metrics
 from app.pagamentos import processar_pagamento
 
 MAX_TENTATIVAS = 5
@@ -28,8 +29,10 @@ async def principal() -> None:
             # o RabbitMQ a entrega para outro.
             async with mensagem.process(requeue=True):
                 try:
-                    await processar_pagamento(int(mensagem.body))
+                    result = await processar_pagamento(int(mensagem.body))
+                    PAYMENTS.labels(result).inc()
                 except Exception as erro:
+                    PAYMENTS.labels("failed").inc()
                     tentativas = int(mensagem.headers.get("tentativas", 0)) + 1
                     destino = MORTAS if tentativas >= MAX_TENTATIVAS else ESPERA
                     log.warning(
@@ -48,4 +51,5 @@ async def principal() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    serve_metrics()
     asyncio.run(principal())

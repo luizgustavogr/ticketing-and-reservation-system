@@ -136,6 +136,18 @@ Medido antes da lista de espera. Depois dela, duas rodadas com 4 cópias deram 5
 
 De 2 para 4 o ganho é menor, e as faixas se sobrepõem. A máquina também roda o banco e o gerador de carga.
 
+## Cost of the metrics
+
+5,000 people, 2,000 tickets, everyone joining the waitlist. No errors in any run.
+
+| Order | Without metrics (p95) | With metrics, Prometheus and Grafana (p95) |
+|---|---|---|
+| Without always first, 3 runs each | 11.94, 12.76 and 17.12 s | 15.51, 17.63 and 25.00 s |
+| With after without, stopped early | 17.05 s | 15.28 and 14.31 s |
+
+The two series disagree, so the difference is within the noise of this computer. Measured in isolation, the code
+adds about 10 microseconds per request.
+
 ## Cenários de etapas anteriores
 
 Rodados em versões antigas do código, então servem de histórico.

@@ -26,6 +26,7 @@ essa solução foi escolhida. O mais recente fica no fim.
 | 19 | [Painel ao vivo congelava no pico](#19-painel-ao-vivo-congelava-no-pico) | Resolvido |
 | 20 | [Painel mostrava números que não batiam](#20-painel-mostrava-números-que-não-batiam) | Resolvido |
 | 21 | [Às vezes, centenas de erros quando uma API caía](#21-às-vezes-centenas-de-erros-quando-uma-api-caía) | Resolvido |
+| 22 | [Errors in the first load test with metrics](#22-errors-in-the-first-load-test-with-metrics) | Not reproduced |
 
 ---
 
@@ -196,3 +197,12 @@ encontra tudo esgotado não espera trava nenhuma. Se a regra de compra ficar com
 - **Solução:** nesses casos, o pedido recomeça do zero, já com a lista nova (`@de_novo` no `nginx.conf`), e a espera pela conexão caiu para 5 s. Em 5 quedas reais e 2 simuladas, nenhum erro. Em uma das quedas reais, 626 pedidos passaram por esse caminho.
 - **Por que essa solução:** o recomeço só vale para rotas com chave por tentativa, então ninguém compra duas vezes. Só reduzir a espera diminuiria a chance do erro, sem eliminá-la.
 - **Lição:** duas rodadas sem erro não provavam que o defeito não existia. O cenário `api-sumida` provoca a situação sempre, sem depender da sorte: antes da correção, 197 erros em 1.000 pessoas.
+
+## 22. Errors in the first load test with metrics
+
+- **What went wrong:** with 5,000 people and 2,000 tickets, 1,181 people got an error. Stock stayed correct.
+- **What the dashboard showed:** all 20 database connections in use, over 4,000 people waiting and API CPU *falling*. The API was idle, waiting for the database, and requests failed after 30 s without a connection.
+- **First suspect, not confirmed:** the metrics themselves. They cost about 10 microseconds per request, and 13 later runs, with and without them, had no errors.
+- **Most likely cause:** the computer. It had about 1 GB of free memory, Grafana was starting for the first time and a browser was taking screenshots.
+- **Solution:** none in the code. Grafana and Prometheus start only on request, so they take no memory when not in use.
+- **What it taught:** when 2,000 tickets are on sale, the limit is the database: every purchase updates the same row, one at a time. More API copies would not help there.
