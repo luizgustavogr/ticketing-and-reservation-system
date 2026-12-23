@@ -1,7 +1,12 @@
 import asyncio
+from uuid import uuid4
+
+from sqlalchemy import select
 
 from app.banco import criar_sessao, engine, engine_das_telas
+from app.batching import Batcher
 from app.modelos import Evento
+from app.stock import AVAILABLE, create_event
 
 
 async def conectar():
@@ -16,12 +21,20 @@ async def abrir_conexoes():
         await conexao.close()
 
 
-async def novo_evento(capacidade):
+async def novo_evento(capacidade, shards=0):
     async with criar_sessao() as sessao:
-        evento = Evento(nome="Teste", capacidade=capacidade, disponiveis=capacidade)
-        sessao.add(evento)
-        await sessao.commit()
-        return evento.id
+        return (await create_event(sessao, "Teste", capacidade, shards)).id
+
+
+async def buy(evento_id, chave=None):
+    """Buys the way the API does by default. Returns the order id."""
+    pedido, _ = await Batcher().buy(evento_id, "ana", chave or str(uuid4()))
+    return pedido.id
+
+
+async def available(evento_id):
+    async with criar_sessao() as sessao:
+        return await sessao.scalar(select(AVAILABLE).where(Evento.id == evento_id))
 
 
 def executar(cenario):

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ao_vivo import Transmissor
 from app.banco import criar_sessao_direta, engine, obter_sessao, obter_sessao_das_telas
+from app.batching import Batcher
 from app.compras import (
     ESTRATEGIAS,
     ChaveReutilizada,
@@ -29,16 +30,21 @@ from app.espera import (
     desistir,
     entrar_na_espera,
 )
+from app.gate import Gate
 from app.metrics import DB_CONNECTIONS, LIVE_SCREENS, RequestMetrics, serve_metrics
 from app.modelos import Cobranca, Evento, Pedido, Status
+from app.stock import AVAILABLE, SHARDS, create_event
 
 # Um nome inválido derruba a API na inicialização, em vez de falhar na venda.
-ESTRATEGIA = os.environ.get("ESTRATEGIA", "atomico")
-if ESTRATEGIA not in ESTRATEGIAS:
+ESTRATEGIA = os.environ.get("ESTRATEGIA", "batched")
+if ESTRATEGIA not in (*ESTRATEGIAS, "batched", "redis"):
     raise ValueError(f"ESTRATEGIA inválida: {ESTRATEGIA}")
 
 resumos_ao_vivo = Transmissor("resumo", ver_resumos)
 pedidos_ao_vivo = Transmissor("pedido", ver_pedidos)
+# Both write purchases in groups. With Redis, sold-out answers skip the database.
+batcher = Batcher()
+GROUPED = {"batched": batcher, "redis": Gate(batcher)}
 
 
 @asynccontextmanager
@@ -118,9 +124,9 @@ async def listar_eventos(sessao: SessaoDasTelas, limite: Annotated[int, Query(ge
 
 @app.post("/eventos", status_code=201)
 async def criar_evento(dados: NovoEvento, sessao: Sessao):
-    evento = Evento(nome=dados.nome, capacidade=dados.capacidade, disponiveis=dados.capacidade)
-    sessao.add(evento)
-    await sessao.commit()
+    # Only that strategy, kept for comparison, looks for tickets in the shards.
+    shards = SHARDS if ESTRATEGIA == "sharded" else 0
+    evento = await create_event(sessao, dados.nome, dados.capacidade, shards)
     return (await ver_eventos(sessao, Evento.id == evento.id))[0]
 
 
@@ -134,6 +140,14 @@ async def consultar_evento(evento_id: Id, sessao: SessaoDasTelas):
 
 @app.post("/eventos/{evento_id}/compras", status_code=201)
 async def criar_compra(evento_id: Id, dados: Comprador, chave: Chave, resposta: Response):
+    if grouped := GROUPED.get(ESTRATEGIA):
+        pedido, novo = await grouped.buy(evento_id, dados.comprador, chave)
+        if novo:
+            return ver(pedido)
+        resposta.status_code = 200
+        async with criar_sessao_direta() as sessao:
+            return (await ver_pedidos(sessao, [pedido.id]))[pedido.id]
+
     async with abrir_sessao(ESTRATEGIA) as sessao:
         pedido, novo = await comprar(ESTRATEGIA, sessao, evento_id, dados.comprador, chave)
         if novo:
@@ -196,7 +210,7 @@ async def auditoria(evento_id: Id, sessao: Sessao):
         await sessao.execute(
             select(
                 Evento.capacidade,
-                Evento.disponiveis,
+                AVAILABLE.label("disponiveis"),
                 *CONTAGENS,
                 func.count()
                 .filter(Cobranca.status == "aprovada", Pedido.status != Status.CONFIRMADO)

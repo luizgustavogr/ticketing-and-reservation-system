@@ -25,8 +25,20 @@ class Evento(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(200))
     capacidade: Mapped[int]
+    # Not the whole stock: most of it is in StockShard. See app/stock.py.
     disponiveis: Mapped[int]
     versao: Mapped[int] = mapped_column(server_default="0")
+
+
+class StockShard(Base):
+    __tablename__ = "stock_shards"
+    __table_args__ = (CheckConstraint("available >= 0", name="ck_available_not_negative"),)
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("eventos.id", ondelete="CASCADE"), primary_key=True
+    )
+    shard: Mapped[int] = mapped_column(primary_key=True)
+    available: Mapped[int]
 
 
 class Pedido(Base):

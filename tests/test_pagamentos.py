@@ -1,16 +1,15 @@
 import asyncio
 from datetime import timedelta
-from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, update
 
 from app import pagamentos, provedor
 from app.banco import criar_sessao
-from app.compras import abrir_sessao, comprar
-from app.modelos import Cobranca, Evento, Pedido
+from app.modelos import Cobranca, Pedido
 from app.pagamentos import estornar_orfas, expirar_reservas, processar_pagamento
-from tests.apoio import executar, novo_evento
+from tests.apoio import available, executar, novo_evento
+from tests.apoio import buy as reservar
 
 
 @pytest.fixture(autouse=True)
@@ -18,12 +17,6 @@ def provedor_previsivel(monkeypatch):
     monkeypatch.setattr(provedor, "FALHA", 0)
     monkeypatch.setattr(provedor, "RECUSA", 0)
     monkeypatch.setattr(provedor.random, "uniform", lambda *_: 0)
-
-
-async def reservar(evento_id):
-    async with abrir_sessao("atomico") as sessao:
-        pedido, _ = await comprar("atomico", sessao, evento_id, "ana", str(uuid4()))
-        return pedido.id
 
 
 async def vencer(pedido_id):
@@ -47,7 +40,7 @@ async def situacao(evento_id, pedido_id):
         return (
             (await sessao.get(Pedido, pedido_id)).status,
             cobranca and cobranca.status,
-            (await sessao.get(Evento, evento_id)).disponiveis,
+            await available(evento_id),
         )
 
 

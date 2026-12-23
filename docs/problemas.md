@@ -27,6 +27,11 @@ essa solução foi escolhida. O mais recente fica no fim.
 | 20 | [Painel mostrava números que não batiam](#20-painel-mostrava-números-que-não-batiam) | Resolvido |
 | 21 | [Às vezes, centenas de erros quando uma API caía](#21-às-vezes-centenas-de-erros-quando-uma-api-caía) | Resolvido |
 | 22 | [Errors in the first load test with metrics](#22-errors-in-the-first-load-test-with-metrics) | Not reproduced |
+| 23 | [Two purchases blocked each other forever](#23-two-purchases-blocked-each-other-forever) | Solved |
+| 24 | [Removing the lock barely made it faster](#24-removing-the-lock-barely-made-it-faster) | Solved |
+| 25 | [A retry could hear "sold out" with a ticket in hand](#25-a-retry-could-hear-sold-out-with-a-ticket-in-hand) | Solved |
+| 26 | [A benchmark round sold nothing](#26-a-benchmark-round-sold-nothing) | Solved |
+| 27 | [A failure test passed without a failure](#27-a-failure-test-passed-without-a-failure) | Solved |
 
 ---
 
@@ -206,3 +211,39 @@ encontra tudo esgotado não espera trava nenhuma. Se a regra de compra ficar com
 - **Most likely cause:** the computer. It had about 1 GB of free memory, Grafana was starting for the first time and a browser was taking screenshots.
 - **Solution:** none in the code. Grafana and Prometheus start only on request, so they take no memory when not in use.
 - **What it taught:** when 2,000 tickets are on sale, the limit is the database: every purchase updates the same row, one at a time. More API copies would not help there.
+
+## 23. Two purchases blocked each other forever
+
+- **What went wrong:** the first version with the stock split into shards failed the test that sells exactly the stock. Postgres reported a deadlock.
+- **Why:** when every shard was busy, a purchase waited for one. If it ran out meanwhile, the purchase kept holding it and went on to wait for another. Two purchases doing this in opposite orders waited for each other.
+- **Solution:** choose one shard first, without locking, and lock only that one. If it ran out, start over holding nothing. 40 contests in a row passed.
+- **Why this solution:** nobody waits while holding something, so a deadlock is impossible. Always locking in the same order would also work, but everyone would line up at the first shard.
+
+## 24. Removing the lock barely made it faster
+
+- **What went wrong:** with the stock split into 16 shards, waiting for locks fell from about 90% of the database waits to almost none, but sales only rose from 352 to 430 tickets per second.
+- **Why:** the lock was hiding the next limit. Each purchase was still its own transaction, and each transaction waits for the disk to confirm it (`WALWrite` and `WalSync` in the measurements). Using 4, 16 or 64 shards made no difference beyond noise.
+- **Solution:** write the purchases that arrive together in a single transaction (`app/batching.py`). Sales rose to 3,190 per second, and the p95 fell from 12.85 to 1.13 s.
+- **Why this solution:** one group pays for one lock and one disk confirmation, no matter how many purchases it has. Turning off the disk confirmation would also be fast, but a power cut could lose tickets already sold.
+- **What it taught:** measure again after each fix. The first diagnosis was right and still was not enough.
+
+## 25. A retry could hear "sold out" with a ticket in hand
+
+- **What went wrong:** found while reviewing the version with Redis, before it ran. Someone who bought while Redis was still loading the stock was not remembered there. If their answer got lost and they retried after the event sold out, they would hear "sold out".
+- **Why:** Redis answered "sold out" on its own, based on an incomplete list of purchases.
+- **Solution:** whoever goes ahead during loading is recorded in Redis before the purchase. A test reproduces the situation.
+- **What is left:** the same can happen if one API copy loses Redis while the others keep it. This is one of the reasons why Redis is not the default.
+
+## 26. A benchmark round sold nothing
+
+- **What went wrong:** the first round of a comparison showed zero sales and exactly 15 s of response time.
+- **Why:** the script had just replaced the API copies, and Nginx still sent requests to the addresses of the old ones.
+- **Solution:** the script waits for 10 good answers in a row before each round, and reports a round without sales as failed instead of as a result.
+- **Why this solution:** a fixed pause would be shorter or longer than needed depending on the computer.
+
+## 27. A failure test passed without a failure
+
+- **What went wrong:** the scenario that kills an API copy during the sale had no errors, but the copy died after the sale was over.
+- **Why:** the copy was killed at a fixed moment, 3 s into the sale. Sales became 9 times faster and now last about a second.
+- **Solution:** kill the copy as soon as the first order is saved, and print how many attempts had to be retried. Zero means the scenario tested nothing.
+- **What it taught:** after a big speed gain, check whether the tests still reach what they are meant to test.

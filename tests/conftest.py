@@ -19,7 +19,7 @@ async def limpar_banco():
     um limite por vez e gastaria a vez dela com reservas antigas."""
     conexao = await asyncpg.connect(f"postgresql://{SERVIDOR}/tickets_teste")
     try:
-        await conexao.execute("TRUNCATE eventos, pedidos, cobrancas RESTART IDENTITY")
+        await conexao.execute("TRUNCATE eventos, stock_shards, pedidos, cobrancas RESTART IDENTITY")
     finally:
         await conexao.close()
 
