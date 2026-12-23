@@ -1,0 +1,116 @@
+name: tickets-manager
+
+x-app: &app
+  build: .
+  image: tickets-manager-app
+  init: true
+  restart: on-failure
+  environment:
+    DATABASE_URL: postgresql+asyncpg://tickets:tickets@postgres:5432/tickets
+    RABBITMQ_URL: amqp://tickets:tickets@rabbitmq:5672/
+    ESTRATEGIA: ${ESTRATEGIA:-atomico}
+    RESERVA_SEGUNDOS: ${RESERVA_SEGUNDOS:-120}
+    PAGAMENTO_RECUSA: ${PAGAMENTO_RECUSA:-0.1}
+    PAGAMENTO_FALHA: ${PAGAMENTO_FALHA:-0.1}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    # Cada processo da aplicação abre até 20 conexões. O padrão (100) não basta.
+    command: ["postgres", "-c", "max_connections=200"]
+    environment: # credenciais apenas para uso local
+      POSTGRES_USER: tickets
+      POSTGRES_PASSWORD: tickets
+      POSTGRES_DB: tickets
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["dados_postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tickets"]
+      interval: 2s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq # o nome faz parte do local dos dados: sem fixar, as filas se perdem
+    environment: # credenciais apenas para uso local
+      RABBITMQ_DEFAULT_USER: tickets
+      RABBITMQ_DEFAULT_PASS: tickets
+    ports: ["127.0.0.1:15672:15672"] # painel web
+    volumes: ["dados_rabbitmq:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # Cada checagem abre uma máquina virtual Erlang e consome muita CPU. Por
+      # isso é frequente só na inicialização.
+      start_period: 60s
+      start_interval: 3s
+      interval: 60s
+      timeout: 10s
+      retries: 20
+
+  # Roda uma vez e termina. Se cada API migrasse o banco, elas disputariam entre si.
+  migracoes:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Não depende do RabbitMQ de propósito: as vendas continuam sem ele.
+  api:
+    <<: *app
+    deploy:
+      replicas: ${APIS:-4}
+    depends_on:
+      migracoes: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/saude')"]
+      interval: 3s
+      retries: 20
+
+  nginx:
+    build: ./frontend # o Nginx também entrega o site
+    image: tickets-manager-site
+    ports: ["127.0.0.1:8010:80"]
+    volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/saude"]
+      interval: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    depends_on: &depois_das_migracoes
+      migracoes: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+
+  rotinas:
+    <<: *app
+    command: ["python", "-m", "app.rotinas"]
+    depends_on: *depois_das_migracoes
+
+  # Só roda quando chamado: docker compose run --rm --service-ports k6
+  k6:
+    image: grafana/k6:latest
+    profiles: ["carga"]
+    command: ["run", "/carga/compra.js"]
+    environment:
+      API_URL: http://nginx/api
+      COMPRADORES: ${COMPRADORES:-1000}
+      INGRESSOS: ${INGRESSOS:-500}
+      CLIQUES: ${CLIQUES:-1}
+      ESPERA: ${ESPERA:-0}
+      EVENTO: ${EVENTO:-Show de teste}
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_HOST: 0.0.0.0
+      K6_WEB_DASHBOARD_PERIOD: 1s
+      K6_WEB_DASHBOARD_EXPORT: /carga/relatorios/ultimo.html
+    ports: ["127.0.0.1:5665:5665"]
+    volumes: ["./carga:/carga"]
+    depends_on:
+      nginx: { condition: service_healthy }
+
+volumes:
+  dados_postgres:
+  dados_rabbitmq:

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+carga/relatorios/*
+!carga/relatorios/.gitkeep
+.pytest_cache/
+
+# Criado por npm rodado na raiz por engano; o do site fica em frontend/
+/package-lock.json
