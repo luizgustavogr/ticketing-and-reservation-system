@@ -1,0 +1,175 @@
+# Cenários testados
+
+O que foi simulado, o que deveria acontecer e o que aconteceu.
+
+**Ambiente:** tudo na mesma máquina (i5-12450HX, 16 GB de RAM, Docker Desktop no Windows): gerador
+de carga, Nginx, 4 cópias da API, Postgres, RabbitMQ, 1 worker e as rotinas. Os números mudam de uma
+rodada para outra, porque o pagamento simulado recusa 10% e falha em 10% das vezes, por sorteio.
+
+**Para repetir**, no Git Bash:
+
+```bash
+bash carga/cenarios.sh              # todos, em cerca de 6 minutos
+bash carga/cenarios.sh api-morta    # só um
+```
+
+O script para e derruba serviços do projeto durante os testes e religa tudo no fim.
+
+## O que é conferido em todos
+
+| Conferência | Deve ser |
+|---|---|
+| Reservados + confirmados + disponíveis = capacidade | Sempre verdadeiro |
+| Vendidos a mais | 0 |
+| Pessoas cobradas sem ingresso | 0 no fim |
+| Ingressos confirmados sem cobrança | 0 |
+| Reservas pendentes | 0 no fim |
+| Alguém na lista de espera com ingresso livre | Nunca |
+
+Durante a venda, pode aparecer por instantes uma pessoa cobrada sem ingresso: é o intervalo entre a
+cobrança e a confirmação do pedido. **Todos os cenários da seção seguinte passaram em todas as conferências.**
+
+## Resumo
+
+Execução de 23/12/2026 com o código atual, uma rodada por cenário (`api-morta` teve duas; a tabela mostra a primeira).
+
+| Cenário | Pessoas | Ingressos | Reservas | Confirmados | Recusados | Expirados | Sobraram | Erros | p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| [`normal`](#normal) | 5.000 | 500 | 526 | 480 | 46 | 0 | 20 | 0 | 5,62 s |
+| [`lista-espera`](#lista-espera) | 5.000 | 500 | 551 | **500** | 51 | 0 | **0** | 0 | 12,73 s |
+| [`muitas-recusas`](#muitas-recusas) | 1.000 | 200 | 392 | **200** | 192 | 0 | **0** | 0 | 2,58 s |
+| [`sobra-ingresso`](#sobra-ingresso) | 300 | 1.000 | 300 | 273 | 27 | 0 | 727 | 0 | 0,67 s |
+| [`clique-duplo`](#clique-duplo) | 2.500 (2 cliques) | 500 | 528 | 489 | 39 | 0 | 11 | 0 | 7,13 s |
+| [`api-morta`](#api-morta) | 5.000 | 500 | 530 | 485 | 45 | 0 | 15 | 0 | 5,48 s |
+| [`fila-parada`](#fila-parada) | 1.000 | 500 | 500 | 452 | 48 | 0 | 48 | 0 | 1,39 s |
+| [`worker-morto`](#worker-morto) | 1.000 | 500 | 508 | 443 | 65 | 0 | 57 | 0 | 1,66 s |
+| [`sem-worker`](#sem-worker) | 200 | 100 | 100 | 0 | 0 | 100 | 100 | 0 | 0,77 s |
+| [`pagamento-fora`](#pagamento-fora) | 50 | 100 | 50 | 0 | 0 | 50 | 100 | 0 | 0,31 s |
+
+As reservas podem passar do número de ingressos porque os recusados voltam ao estoque e são vendidos
+de novo. "Sobraram" conta os que voltaram quando ninguém mais tentava comprar.
+Isso só acontece nos cenários em que ninguém entra na lista de espera.
+
+## Casos de compra
+
+### normal
+
+- **Situação:** 5.000 pessoas tentam comprar 500 ingressos no mesmo instante.
+- **Esperado:** nunca haver mais de 500 ingressos ocupados, e os demais receberem "esgotado".
+- **Resultado:** 526 reservas, 46 pagamentos recusados e 480 confirmados. As outras 4.474 pessoas receberam "esgotado", e 20 ingressos sobraram.
+
+### lista-espera
+
+- **Situação:** igual ao `normal`, mas todos que ouvem "esgotado" entram na lista de espera no mesmo instante. É o pior caso: na vida real, as pessoas levam alguns segundos para clicar.
+- **Esperado:** todos os ingressos vendidos, apesar das recusas.
+- **Resultado:** os 500 foram vendidos. Dos 51 ingressos recusados, os que voltaram depois de a fila se formar foram para quem esperava. O p95 é maior que no `normal` porque quase todos fazem dois pedidos: a compra e a entrada na fila. O tempo varia bastante: em rodadas anteriores, com o computador mais ocupado, ficou entre 14 e 19 s.
+
+### muitas-recusas
+
+- **Situação:** metade dos pagamentos é negada, para a fila andar muito.
+- **Esperado:** cada ingresso devolvido passar para o próximo até alguém conseguir pagar.
+- **Resultado:** 192 pagamentos negados e, ainda assim, os 200 ingressos vendidos. Sobraram 607 pessoas na fila.
+
+### sobra-ingresso
+
+- **Situação:** há mais ingressos do que interessados.
+- **Esperado:** todos conseguirem reservar.
+- **Resultado:** 300 de 300 reservaram, e ninguém recebeu "esgotado" por engano.
+
+### clique-duplo
+
+- **Situação:** cada pessoa envia a mesma compra duas vezes ao mesmo tempo, com a mesma chave.
+- **Esperado:** no máximo um ingresso por pessoa.
+- **Resultado:** 528 reservas e 514 repetições que receberam o pedido já existente. As 14 restantes são reservas de pessoas que ouviram "esgotado" em um clique e conseguiram no outro, quando um ingresso voltou ao estoque.
+
+## Falhas provocadas
+
+### api-morta
+
+- **Situação:** uma das 4 cópias da API é morta à força no meio da venda.
+- **Esperado:** ninguém perceber.
+- **Resultado:** nenhum erro para 5.000 pessoas em 2 rodadas. A queda cortou 1.154 e 1.090 requisições, segundo o log do Nginx, que refez todas em outra cópia. Na primeira rodada, 14 compras já tinham sido gravadas quando a cópia caiu: a outra devolveu as mesmas compras em vez de vender outros ingressos.
+
+### fila-parada
+
+- **Situação:** o RabbitMQ está fora do ar durante toda a venda.
+- **Esperado:** as reservas continuarem e os pagamentos esperarem.
+- **Resultado:** 500 reservas aceitas. Com o RabbitMQ de volta, todas foram processadas em 28 s contados do fim da venda.
+
+### worker-morto
+
+- **Situação:** o worker é morto à força enquanto processa pagamentos e volta 5 s depois.
+- **Esperado:** nenhum pedido perdido nem cobrado duas vezes.
+- **Resultado:** as mensagens não confirmadas voltaram para a fila, e as 508 reservas chegaram ao fim.
+
+### sem-worker
+
+- **Situação:** ninguém processa pagamentos, e a reserva vale 5 s.
+- **Esperado:** as reservas expirarem e os ingressos voltarem.
+- **Resultado:** as 100 reservas expiraram, e os 100 ingressos ficaram disponíveis de novo.
+
+### pagamento-fora
+
+- **Situação:** o provedor de pagamento falha sempre, e a reserva vale 20 s.
+- **Esperado:** desistir após 5 tentativas, sem prender ingressos.
+- **Resultado:** os 50 pedidos foram para a fila de mortas, as reservas expiraram e os ingressos voltaram.
+
+## Cópias da API
+
+5.000 pessoas, 500 ingressos, 3 rodadas por linha (`bash carga/instancias.sh 3 1 2 4`):
+
+| Cópias | p95 mediano | Mínimo a máximo |
+|---|---|---|
+| 1 | 14,46 s | 12,76 a 15,14 s |
+| 2 | 8,60 s | 8,08 a 11,39 s |
+| **4** (padrão) | **7,18 s** | 6,41 a 11,80 s |
+
+Medido antes da lista de espera. Depois dela, duas rodadas com 4 cópias deram 5,04 e 4,55 s. A diferença inclui o quanto o computador estava ocupado em cada momento.
+
+De 2 para 4 o ganho é menor, e as faixas se sobrepõem. A máquina também roda o banco e o gerador de carga.
+
+## Cenários de etapas anteriores
+
+Rodados em versões antigas do código, então servem de histórico.
+
+| Versão | Cenário | Resultado |
+|---|---|---|
+| Ingênua | 100 pessoas, 500 ingressos | 100 vendas, mas estoque em 494 (correto: 400) |
+| Ingênua | 1.000 pessoas, 500 ingressos | 1.000 vendas: **500 a mais** |
+| Ingênua | 5.000 pessoas, 500 ingressos | 5.000 vendas: **4.500 a mais** |
+| UPDATE atômico e trava | 5.000 pessoas, 500 ingressos | 500 vendas, nenhum erro |
+| Otimista | 5.000 pessoas, 500 ingressos | 500 vendas; de 0 a 138 erros por rodada |
+| Otimista | 1.000 pessoas, 1.000 ingressos | Só 645 a 648 vendas: **352 a 355 recusas com ingresso sobrando** |
+| Sem chave de idempotência | 200 pessoas com clique duplo | **400 vendas** |
+| Com chave de idempotência | 200 pessoas com clique duplo | 200 vendas |
+| RabbitMQ, 1 API sem Nginx | 5.000 pessoas, 500 ingressos | 571 reservas, 71 recusados, 500 confirmados |
+
+## Casos cobertos por testes automatizados
+
+`uv run pytest` verifica situações difíceis de acertar em um teste de carga:
+
+- Vender exatamente o estoque nas três estratégias corretas, e detectar o erro na ingênua.
+- 20 cliques simultâneos com a mesma chave, inclusive no último ingresso.
+- Usar a chave de outra pessoa: recusado, sem gastar ingresso.
+- A mesma pessoa comprar de novo com outra chave: permitido.
+- A mesma mensagem de pagamento processada 6 vezes: uma só confirmação.
+- Pagamento recusado processado 5 vezes ao mesmo tempo: o ingresso volta uma única vez.
+- Reserva expirada antes do pagamento: não cobra.
+- Reserva expirada **durante** a cobrança: estorna.
+- Worker que cai depois de cobrar: não cobra de novo.
+- Ingresso devolvido: vai para o primeiro da fila, e quem chega agora não passa na frente.
+- Entrar na fila no instante em que um ingresso volta: a pessoa descobre que pode comprar.
+- Desistir no instante em que ganha o ingresso: não perde o ingresso.
+- Desistir do pedido de outra pessoa: recusado.
+
+`npm --prefix frontend test` verifica as telas:
+
+- Resposta perdida: repete com a mesma chave, mesmo se esgotar ou a página for recarregada.
+- "Esgotado" leva à lista de espera, e "ainda há ingressos" leva de volta à compra.
+- As conexões ao vivo são fechadas ao sair da tela ou quando o pedido termina.
+
+## O que ainda não foi testado
+
+- Milhares de telas ao vivo abertas ao mesmo tempo. Só foram usadas algumas.
+- Carga vinda de outra máquina, pela rede.
+- Queda do PostgreSQL durante a venda.

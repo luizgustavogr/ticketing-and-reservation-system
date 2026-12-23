@@ -1,0 +1,9 @@
+.venv
+__pycache__
+.git
+carga
+docs
+.pytest_cache
+tests
+frontend
+nginx

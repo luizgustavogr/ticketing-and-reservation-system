@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Repete os cenários de docs/cenarios.md.
+# Uso: bash carga/cenarios.sh            (todos)
+#      bash carga/cenarios.sh api-morta  (só um)
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+dc() { docker compose --progress quiet "$@"; }
+
+# As vendas abrem 3 s depois de o teste começar: as quedas abaixo contam com isso.
+vender() { # compradores ingressos cliques
+  COMPRADORES=$1 INGRESSOS=$2 CLIQUES=${3:-1} dc run --rm --no-deps k6 2>&1 |
+    grep -aE 'AUDITORIA|compras_|entraram_|http_req_duration|level=error' |
+    sed -E 's/.*AUDITORIA/  AUDITORIA/; s/\\"//g; s/" source.*//; s/\.{3,}//; s/^ +/  /'
+}
+
+matar() { # serviço: mata à força uma cópia, sem dar tempo de encerrar direito
+  docker kill "$(docker compose ps -q "$1" | head -1)" >/dev/null
+}
+
+normal() { vender 5000 500; }
+sobra-ingresso() { vender 300 1000; }
+clique-duplo() { vender 2500 500 2; }
+
+lista-espera() { ESPERA=1 vender 5000 500; }
+
+muitas-recusas() { # metade dos pagamentos é negada, e a fila anda muito
+  PAGAMENTO_RECUSA=0.5 dc up -d --no-deps worker
+  ESPERA=1 vender 1000 200
+}
+
+fila-parada() {
+  dc stop rabbitmq
+  (sleep 13; dc start rabbitmq) &
+  vender 1000 500
+  wait
+}
+
+worker-morto() {
+  (sleep 8; matar worker; sleep 5; dc up -d --no-deps worker) &
+  vender 1000 500
+  wait
+}
+
+api-morta() {
+  (sleep 6; matar api) &
+  vender 5000 500
+  wait
+}
+
+sem-worker() {
+  dc stop -t 2 worker
+  RESERVA_SEGUNDOS=5 dc up -d --wait --no-deps api nginx
+  vender 200 100
+}
+
+pagamento-fora() {
+  PAGAMENTO_FALHA=1 dc up -d --no-deps worker
+  RESERVA_SEGUNDOS=20 dc up -d --wait --no-deps api nginx
+  vender 50 100
+}
+
+todos=(normal sobra-ingresso clique-duplo lista-espera muitas-recusas fila-parada worker-morto api-morta sem-worker pagamento-fora)
+trap 'dc up -d --wait >/dev/null 2>&1' EXIT # nunca deixa o ambiente alterado
+for cenario in "${@:-${todos[@]}}"; do
+  [[ " ${todos[*]} " == *" $cenario "* ]] || { echo "Cenários: ${todos[*]}"; exit 1; }
+  dc up -d --wait || exit 1
+  echo "== $cenario"
+  $cenario
+done

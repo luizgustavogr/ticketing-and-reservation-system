@@ -1,0 +1,43 @@
+// Espelha docs/api.md.
+export type Status = 'em_espera' | 'reservado' | 'confirmado' | 'recusado' | 'expirado' | 'desistiu'
+
+export type Evento = {
+  id: number
+  nome: string
+  capacidade: number
+  disponiveis: number
+  em_espera: number
+}
+
+export type Pedido = {
+  pedido_id: number
+  evento_id: number
+  status: Status
+  expira_em: string | null
+  posicao: number | null
+}
+
+export type Resumo = {
+  evento_id: number
+  nome: string
+  capacidade: number
+  disponiveis: number
+  reservados: number
+  confirmados: number
+  recusados: number
+  expirados: number
+  em_espera: number
+  desistencias: number
+  ultimos: { pedido_id: number; status: Status }[]
+}
+
+export const NOME_DO_STATUS: Record<Status, string> = {
+  em_espera: 'Em espera',
+  reservado: 'Reservado',
+  confirmado: 'Confirmado',
+  recusado: 'Recusado',
+  expirado: 'Expirado',
+  desistiu: 'Desistiu',
+}
+
+export const ehFinal = (status: Status) => status !== 'em_espera' && status !== 'reservado'

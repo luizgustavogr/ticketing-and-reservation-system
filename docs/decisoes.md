@@ -1,0 +1,29 @@
+# Decisões
+
+| Decisão | Escolha | Motivo | O que se perde |
+|---|---|---|---|
+| Linguagem | Python + FastAPI | Código fácil de ler | Menos requisições por processo |
+| Estoque | Contador no evento | Simples e deixa a disputa visível | Sem lugar marcado; todos disputam uma linha |
+| Acesso ao banco | SQLAlchemy async + Alembic | Comum com FastAPI; permite SQL direto | Uma camada a mais |
+| Teste de carga | k6 com painel web | Menos CPU para gerar a carga | Script em JavaScript |
+| Mensageria | RabbitMQ (etapa 3) | Absorve o pico de pedidos | Mais uma peça para operar |
+| Correção da concorrência | UPDATE atômico, após medir três opções | Correto e o mais rápido, por pouco | Difícil de usar se a regra de compra ficar complexa |
+| Registro de problemas | `docs/problemas.md` | Guarda erro, causa, solução e motivo | Precisa ser atualizado a cada problema |
+| Compra repetida | Chave por tentativa (`Idempotency-Key`) | Padrão em pagamentos; permite comprar de novo de propósito | Quem usa a API precisa gerar e reenviar o código; consulta mais pesada |
+| Momento da reserva | Na API, na hora | A pessoa sabe imediatamente se conseguiu | A API continua acessando o banco no pico |
+| Envio ao RabbitMQ | Outbox: o pedido é gravado e publicado depois pelas rotinas | A venda funciona com a fila fora do ar e nenhum pedido se perde | A mesma mensagem pode ser enviada duas vezes; o worker ignora repetidas |
+| Expiração da reserva | Consulta periódica no banco | Funciona mesmo sem o RabbitMQ; o banco é a única fonte da verdade | Até cerca de 1 s de atraso |
+| Novas tentativas | Fila de espera de 2 s, até 5 vezes, depois fila de mortas | Dá tempo de o provedor voltar sem travar a fila | A fila de mortas precisa ser acompanhada por alguém |
+| Estorno | Rotina que procura cobranças aprovadas de pedidos expirados | Corrige qualquer caminho que leve a esse estado | Com um provedor real, seria preciso consultar o extrato dele |
+| Várias instâncias | Containers atrás do Nginx, 4 cópias | Cresce para várias máquinas; uma cópia pode cair sem erro | Mais uma peça para configurar |
+| Repetir compra em outra cópia | Nginx repete o POST, só na rota de compra | A chave de idempotência torna a repetição segura | Depende de a chave continuar obrigatória |
+| Compra em um comando | Estoque e pedido no mesmo comando SQL | A linha disputada fica travada por menos tempo | SQL mais difícil de ler |
+| Migrações | Um container que roda uma vez antes das APIs | As cópias não disputam a migração | Mais um passo na inicialização |
+| Registro de cenários | `docs/cenarios.md` e `carga/cenarios.sh` | Qualquer pessoa pode repetir e conferir | Precisa ser atualizado quando o comportamento muda |
+| Ingressos devolvidos | Lista de espera, em que a pessoa escolhe entrar | Nenhum ingresso sobra se há interessados; ninguém é cobrado sem pedir | Mais uma situação para o pedido e mais regras |
+| Como guardar a espera | O próprio pedido, com a situação `em_espera` | Aproveita chave, pagamento e expiração que já existiam | Pedido passa a existir sem ingresso |
+| Quem recebe o ingresso | O primeiro da fila, na mesma transação da devolução | Quem chega agora não passa na frente | Entrar na fila e devolver ingresso esperam um pelo outro |
+| Site | React + TypeScript | Muito pedido em vagas e bom para telas ao vivo | Node e uma etapa de build |
+| Atualização ao vivo | SSE, com uma consulta por segundo por API | Mais simples que WebSocket; reconecta sozinho | Uma conexão aberta por tela |
+| Prova de dono do pedido | A chave da tentativa | Não exige login | Só dá para desistir na aba em que o pedido foi feito |
+| Compra sem resposta | O site insiste nela antes de oferecer a espera | A compra pode ter funcionado, e a pessoa acabaria com dois ingressos | Um clique a mais para quem realmente ficou de fora |
