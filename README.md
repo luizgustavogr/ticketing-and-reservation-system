@@ -39,6 +39,7 @@ O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobr
 | Fila | RabbitMQ 4 | Pagamentos em segundo plano, com novas tentativas |
 | Entrada | Nginx | Distribui entre 4 cópias da API e entrega o site |
 | Site | React 19, TypeScript, Vite | Telas de compra e painel ao vivo |
+| Metrics | Prometheus, Grafana | Shows where the system struggles during a sale |
 | Testes | pytest, Vitest, k6 | Regras, telas e carga |
 | Ambiente | Docker Compose | Sobe tudo com um comando |
 
@@ -93,6 +94,22 @@ O painel troca sozinho para o evento do teste. No fim, a linha `AUDITORIA FINAL`
 | `CLIQUES` | `2`: todos dão clique duplo | 1 |
 
 Se faltar memória ou CPU, comece com 1.000 compradores.
+
+## Metrics
+
+![Grafana dashboard during a load test](docs/imagens/grafana.png)
+
+Prometheus collects numbers from every process every 2 seconds, and Grafana draws them. Both are free, run locally and start only when asked:
+
+```powershell
+docker compose --profile metrics up -d --wait
+```
+
+Open **http://localhost:3000**, start a sale as shown above and watch it. The dashboard answers three questions: how the sale is going, where the bottleneck is and how payments are doing. To stop only the metrics:
+
+```powershell
+docker compose --profile metrics stop prometheus grafana
+```
 
 ## Como funciona
 
@@ -173,10 +190,12 @@ app/          API, worker e rotinas
   espera.py     lista de espera
   pagamentos.py confirmação, recusa, expiração e estorno
   ao_vivo.py    atualizações das telas
+  metrics.py    numbers collected by Prometheus
 carga/        testes de carga, cenários de falha e eventos de exemplo
 docs/         contrato da API, decisões, problemas e cenários
 frontend/     site em React
 migracoes/    mudanças no banco
+monitoring/   Prometheus settings and the Grafana dashboard
 nginx/        entrada e distribuição entre as APIs
 tests/        testes do backend
 ```
@@ -190,5 +209,4 @@ tests/        testes do backend
 
 ## Próximos passos
 
-- Métricas com Prometheus e Grafana
 - Login e pagamento de verdade: hoje qualquer pessoa pode criar eventos, e o comprador é só um nome
