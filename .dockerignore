@@ -3,6 +3,7 @@ __pycache__
 .git
 carga
 docs
+monitoring
 .pytest_cache
 tests
 frontend
