@@ -15,7 +15,7 @@ x-app: &app
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     # Cada processo da aplicação abre até 20 conexões. O padrão (100) não basta.
     command: ["postgres", "-c", "max_connections=200"]
     environment: # credenciais apenas para uso local
