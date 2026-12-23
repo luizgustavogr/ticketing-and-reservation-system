@@ -11,7 +11,7 @@ from sqlalchemy.exc import TimeoutError as SemConexaoLivre
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ao_vivo import Transmissor
-from app.banco import criar_sessao_direta, obter_sessao, obter_sessao_das_telas
+from app.banco import criar_sessao_direta, engine, obter_sessao, obter_sessao_das_telas
 from app.compras import (
     ESTRATEGIAS,
     ChaveReutilizada,
@@ -29,6 +29,7 @@ from app.espera import (
     desistir,
     entrar_na_espera,
 )
+from app.metrics import DB_CONNECTIONS, LIVE_SCREENS, RequestMetrics, serve_metrics
 from app.modelos import Cobranca, Evento, Pedido, Status
 
 # Um nome inválido derruba a API na inicialização, em vez de falhar na venda.
@@ -42,6 +43,9 @@ pedidos_ao_vivo = Transmissor("pedido", ver_pedidos)
 
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
+    DB_CONNECTIONS.set_function(engine.pool.checkedout)
+    LIVE_SCREENS.set_function(lambda: resumos_ao_vivo.total + pedidos_ao_vivo.total)
+    serve_metrics()
     tarefas = [asyncio.create_task(t.rodar()) for t in (resumos_ao_vivo, pedidos_ao_vivo)]
     yield
     for tarefa in tarefas:
@@ -50,6 +54,7 @@ async def ciclo_de_vida(_: FastAPI):
 
 # O Nginx publica a API em /api e retira esse prefixo antes de repassar.
 app = FastAPI(title="Tickets Manager", root_path="/api", lifespan=ciclo_de_vida)
+app.add_middleware(RequestMetrics)
 
 Sessao = Annotated[AsyncSession, Depends(obter_sessao)]
 SessaoDasTelas = Annotated[AsyncSession, Depends(obter_sessao_das_telas)]

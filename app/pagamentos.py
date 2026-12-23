@@ -15,11 +15,12 @@ from app.modelos import Cobranca, Pedido, Status
 from app.provedor import cobrar
 
 
-async def processar_pagamento(pedido_id: int) -> None:
+async def processar_pagamento(pedido_id: int) -> str:
+    """Returns what happened, for the metrics."""
     async with criar_sessao() as sessao:
         status = await sessao.scalar(select(Pedido.status).where(Pedido.id == pedido_id))
     if status != Status.RESERVADO:
-        return  # mensagem repetida, ou a reserva já expirou
+        return "ignored"  # mensagem repetida, ou a reserva já expirou
 
     # Sem sessão aberta: a cobrança é lenta e prenderia uma conexão do banco.
     aprovado = await cobrar(pedido_id)
@@ -35,6 +36,9 @@ async def processar_pagamento(pedido_id: int) -> None:
         if evento_id is not None and not aprovado:
             await devolver_ingressos(sessao, evento_id, 1)
         await sessao.commit()
+    if evento_id is None:
+        return "expired"
+    return "approved" if aprovado else "declined"
 
 
 async def expirar_reservas(sessao: AsyncSession, limite: int = 500) -> int:

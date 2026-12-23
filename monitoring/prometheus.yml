@@ -1,0 +1,18 @@
+# A contested sale lasts seconds: the usual 15 s interval would show nothing.
+global:
+  scrape_interval: 2s
+  scrape_timeout: 2s
+
+scrape_configs:
+  # Docker's DNS returns the address of every copy of the API.
+  - job_name: api
+    dns_sd_configs: [{ names: [api], type: A, port: 9100, refresh_interval: 5s }]
+  - job_name: worker
+    dns_sd_configs: [{ names: [worker], type: A, port: 9100, refresh_interval: 5s }]
+  - job_name: rotinas
+    static_configs: [{ targets: ["rotinas:9100"] }]
+  # RabbitMQ already serves its own metrics.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params: { family: [queue_coarse_metrics] }
+    static_configs: [{ targets: ["rabbitmq:15692"] }]
