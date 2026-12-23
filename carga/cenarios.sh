@@ -48,6 +48,19 @@ api-morta() {
   wait
 }
 
+api-sumida() {
+  # Uma "cópia" que nunca responde ao Nginx e some no meio da venda. Quem tentava
+  # falar com ela fica esperando e precisa ser atendido por outra.
+  local ip
+  ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q nginx)")
+  docker run -d --rm --name tickets-api-sumida --network tickets-manager_default --network-alias api \
+    --cap-add NET_ADMIN --entrypoint sh tickets-manager-site \
+    -c "ip route add blackhole $ip && sleep 120" >/dev/null
+  (sleep 6; docker kill tickets-api-sumida >/dev/null) &
+  vender 1000 500
+  wait
+}
+
 sem-worker() {
   dc stop -t 2 worker
   RESERVA_SEGUNDOS=5 dc up -d --wait --no-deps api nginx
@@ -60,7 +73,7 @@ pagamento-fora() {
   vender 50 100
 }
 
-todos=(normal sobra-ingresso clique-duplo lista-espera muitas-recusas fila-parada worker-morto api-morta sem-worker pagamento-fora)
+todos=(normal sobra-ingresso clique-duplo lista-espera muitas-recusas fila-parada worker-morto api-morta api-sumida sem-worker pagamento-fora)
 trap 'dc up -d --wait >/dev/null 2>&1' EXIT # nunca deixa o ambiente alterado
 for cenario in "${@:-${todos[@]}}"; do
   [[ " ${todos[*]} " == *" $cenario "* ]] || { echo "Cenários: ${todos[*]}"; exit 1; }

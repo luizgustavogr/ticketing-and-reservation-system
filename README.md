@@ -12,7 +12,7 @@ O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobr
 
 - **Nenhum ingresso vendido a mais.** Com 5.000 compradores simultâneos para 500 ingressos, a primeira versão vendeu 5.000. A atual nunca passa de 500.
 - **Clique duplo não compra duas vezes.** Cada tentativa tem uma chave única, e repetir devolve o mesmo pedido.
-- **Aguenta quedas.** Uma das APIs foi morta no meio da venda, cortando mais de mil compras. O Nginx refez todas em outra cópia, e nenhuma das 5.000 pessoas recebeu erro. Com o RabbitMQ parado, as vendas continuaram.
+- **Aguenta quedas.** Em 5 testes com 5.000 pessoas, uma das APIs foi morta no meio da venda, cortando mais de mil compras. O Nginx refez todas em outra cópia, e ninguém recebeu erro. Com o RabbitMQ parado, as vendas continuaram.
 - **Lista de espera.** Se um pagamento é recusado, o ingresso vai direto para o próximo da fila.
 - **Tudo ao vivo.** Estoque, posição na fila e situação do pedido mudam na tela sem recarregar.
 

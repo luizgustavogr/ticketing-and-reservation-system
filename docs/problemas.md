@@ -25,6 +25,7 @@ essa solução foi escolhida. O mais recente fica no fim.
 | 18 | [Teste de expiração falhou uma vez](#18-teste-de-expiração-falhou-uma-vez) | Contornado |
 | 19 | [Painel ao vivo congelava no pico](#19-painel-ao-vivo-congelava-no-pico) | Resolvido |
 | 20 | [Painel mostrava números que não batiam](#20-painel-mostrava-números-que-não-batiam) | Resolvido |
+| 21 | [Às vezes, centenas de erros quando uma API caía](#21-às-vezes-centenas-de-erros-quando-uma-api-caía) | Resolvido |
 
 ---
 
@@ -121,6 +122,7 @@ encontra tudo esgotado não espera trava nenhuma. Se a regra de compra ficar com
 - **Por quê:** o Nginx desistia de conectar após 2 s, o que é comum no pico. Depois da falha, considerava a cópia fora do ar. Com todas marcadas assim, recusava qualquer pessoa na hora ("no live upstreams").
 - **Solução:** esperar até 15 s pela conexão e não marcar cópias como fora do ar por lentidão (`max_fails=0`). As cópias que caem de verdade somem do DNS do Docker, consultado a cada segundo. Os erros foram a zero.
 - **Por que essa solução:** numa venda disputada, esperar é melhor do que receber erro. Em troca, o Nginx não protege mais uma cópia que esteja lenta por defeito.
+- **Depois:** a espera caiu para 5 s por causa do [problema 21](#21-às-vezes-centenas-de-erros-quando-uma-api-caía).
 
 ## 12. Checagem do RabbitMQ consumia a CPU
 
@@ -185,3 +187,12 @@ encontra tudo esgotado não espera trava nenhuma. Se a regra de compra ficar com
 - **Por quê:** o painel lia o estoque em uma consulta e os últimos pedidos em outra. Uma compra entre as duas aparecia só na segunda. O erro era apenas na tela e sumia em 1 s; o estoque estava certo.
 - **Solução:** ler tudo em um único comando, que enxerga o banco em um só instante. Depois disso, 60 repetições seguidas passaram.
 - **Por que essa solução:** ajustar o teste para tolerar a diferença esconderia um defeito real. Uma transação com isolamento maior também resolveria, mas com mais idas ao banco.
+
+## 21. Às vezes, centenas de erros quando uma API caía
+
+- **O que deu errado:** ao derrubar uma API no meio da venda, algumas rodadas tiveram 24, 725 e 829 erros; outras, nenhum. O estoque fechou em todas.
+- **Primeira hipótese, errada:** a atualização do Nginx de 1.29 para 1.31, feita pouco antes. Alternando as duas versões, o erro apareceu em ambas.
+- **Por quê:** quem tentava conectar na cópia que sumiu esperava 15 s. Nesse tempo, o Nginx percebia a queda e atualizava a lista de cópias. Quem tinha começado com a lista antiga não conseguia mais escolher outra e recebia "no live upstreams", com três cópias funcionando.
+- **Solução:** nesses casos, o pedido recomeça do zero, já com a lista nova (`@de_novo` no `nginx.conf`), e a espera pela conexão caiu para 5 s. Em 5 quedas reais e 2 simuladas, nenhum erro. Em uma das quedas reais, 626 pedidos passaram por esse caminho.
+- **Por que essa solução:** o recomeço só vale para rotas com chave por tentativa, então ninguém compra duas vezes. Só reduzir a espera diminuiria a chance do erro, sem eliminá-la.
+- **Lição:** duas rodadas sem erro não provavam que o defeito não existia. O cenário `api-sumida` provoca a situação sempre, sem depender da sorte: antes da correção, 197 erros em 1.000 pessoas.
