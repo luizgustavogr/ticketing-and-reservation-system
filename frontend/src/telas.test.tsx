@@ -98,44 +98,44 @@ const receber = (nome: string, dados: unknown) =>
 
 test('resposta perdida: repete com a mesma chave, mesmo se esgotar ou recarregar', async () => {
   respostas = [cair, json(502, null), json(200, pedido)]
-  await abrir('/eventos/7')
+  await abrir('/events/7')
   await digitar('Ana')
-  await clicar('Comprar ingresso')
-  expect(caixa.textContent).toContain('A conexão falhou')
+  await clicar('Buy ticket')
+  expect(caixa.textContent).toContain('The connection failed')
 
   // Esgotou, mas a compra dela pode ter funcionado: não oferece a espera ainda.
   await receber('resumo', resumo({ disponiveis: 0 }))
-  await clicar('Tentar de novo')
+  await clicar('Try again')
 
   await act(async () => raiz.unmount())
-  await abrir('/eventos/7')
+  await abrir('/events/7')
   expect(caixa.querySelector('input')!.value).toBe('Ana')
-  await clicar('Tentar de novo')
+  await clicar('Try again')
 
   expect(envios.map((e) => e.url)).toEqual(Array(3).fill('/api/eventos/7/compras'))
   expect(new Set(envios.map((e) => e.chave)).size).toBe(1)
   expect(chaveDoPedido(42)).toBe(envios[0]!.chave)
-  expect(caixa.querySelector('h1')!.textContent).toBe('Reservado')
+  expect(caixa.querySelector('h1')!.textContent).toBe('Reserved')
 })
 
 test('trocar o nome depois de uma falha usa outra chave', async () => {
   respostas = [cair, json(201, pedido)]
-  await abrir('/eventos/7')
+  await abrir('/events/7')
   await digitar('Ana')
-  await clicar('Comprar ingresso')
+  await clicar('Buy ticket')
   await digitar('Bruno')
-  await clicar('Tentar de novo')
+  await clicar('Try again')
   expect(envios.map((e) => e.corpo.comprador)).toEqual(['Ana', 'Bruno'])
   expect(envios[0]!.chave).not.toBe(envios[1]!.chave)
 })
 
 test('esgotado leva à espera, e a espera leva de volta à compra, com chaves novas', async () => {
   respostas = [json(409, {}), json(409, {}), json(201, pedido)]
-  await abrir('/eventos/7')
+  await abrir('/events/7')
   await digitar('Ana')
-  await clicar('Comprar ingresso')
-  await clicar('Entrar na lista de espera')
-  await clicar('Comprar ingresso')
+  await clicar('Buy ticket')
+  await clicar('Join the waitlist')
+  await clicar('Buy ticket')
   expect(envios.map((e) => e.url.split('/').at(-1))).toEqual(['compras', 'espera', 'compras'])
   expect(new Set(envios.map((e) => e.chave)).size).toBe(3)
 })
@@ -144,26 +144,26 @@ test('na espera, mostra a posição, permite desistir e fecha a conexão', async
   pedido = { ...pedido, status: 'em_espera', posicao: 4 }
   sessionStorage.setItem('pedido:42', 'minha-chave')
   respostas = [json(200, { ...pedido, status: 'desistiu', posicao: null })]
-  await abrir('/pedidos/42')
-  expect(caixa.textContent).toContain('4º')
-  await clicar('Desistir da espera')
+  await abrir('/orders/42')
+  expect(caixa.textContent).toContain('#4')
+  await clicar('Leave the waitlist')
   expect(envios[0]!.chave).toBe('minha-chave')
-  expect(caixa.querySelector('h1')!.textContent).toBe('Desistiu')
+  expect(caixa.querySelector('h1')!.textContent).toBe('Left the waitlist')
   expect(FonteFalsa.abertas).toHaveLength(0)
 })
 
 test('sem a chave não há como desistir, e a situação final encerra a conexão', async () => {
   pedido = { ...pedido, status: 'em_espera', posicao: 1 }
-  await abrir('/pedidos/42')
+  await abrir('/orders/42')
   expect(caixa.querySelector('button')).toBeNull()
   await receber('pedido', { ...pedido, status: 'confirmado', posicao: null })
-  expect(caixa.querySelector('h1')!.textContent).toBe('Confirmado')
+  expect(caixa.querySelector('h1')!.textContent).toBe('Confirmed')
   expect(FonteFalsa.abertas).toHaveLength(0)
 })
 
 test('o painel sem id troca sozinho para o evento mais novo', async () => {
   vi.useFakeTimers()
-  await abrir('/ao-vivo')
+  await abrir('/live')
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(FonteFalsa.abertas.at(-1)!.url).toBe('/api/eventos/7/ao-vivo')
   await receber('resumo', resumo({ disponiveis: 3 }))
@@ -185,13 +185,13 @@ test('the home page features the newest event on sale and filters the wall', asy
   const wall = () => [...caixa.querySelectorAll('.wall h2')].map((h) => h.textContent)
   expect(caixa.querySelector('.featured h2')!.textContent).toBe('Teatro')
   expect(wall()).toEqual(['Samba', 'Teatro', 'Show'])
-  expect(caixa.textContent).toContain('4 na lista de espera')
-  await clicar('À venda')
+  expect(caixa.textContent).toContain('4 on the waitlist')
+  await clicar('On sale')
   expect(wall()).toEqual(['Teatro', 'Show'])
   await digitar('SHO')
   expect(wall()).toEqual(['Show'])
-  await clicar('Lista de espera')
-  expect(caixa.textContent).toContain('Nenhum evento encontrado')
+  await clicar('Waitlist')
+  expect(caixa.textContent).toContain('No events match')
 })
 
 test('my tickets lists the orders made in this tab, and one missing order hides no other', async () => {
@@ -201,7 +201,7 @@ test('my tickets lists the orders made in this tab, and one missing order hides 
   vi.stubGlobal('fetch', async (url: string, options?: RequestInit) =>
     url.includes('/pedidos/43') ? new Response('{}', { status: 404 }) : answer(url, options),
   )
-  await abrir('/meus-ingressos')
-  expect([...caixa.querySelectorAll('.stub a')].map((a) => a.getAttribute('href'))).toEqual(['/pedidos/42'])
-  expect(caixa.textContent).toContain('Reservado')
+  await abrir('/my-tickets')
+  expect([...caixa.querySelectorAll('.stub a')].map((a) => a.getAttribute('href'))).toEqual(['/orders/42'])
+  expect(caixa.textContent).toContain('Reserved')
 })

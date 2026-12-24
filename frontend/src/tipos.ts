@@ -32,12 +32,12 @@ export type Resumo = {
 }
 
 export const NOME_DO_STATUS: Record<Status, string> = {
-  em_espera: 'Em espera',
-  reservado: 'Reservado',
-  confirmado: 'Confirmado',
-  recusado: 'Recusado',
-  expirado: 'Expirado',
-  desistiu: 'Desistiu',
+  em_espera: 'On the waitlist',
+  reservado: 'Reserved',
+  confirmado: 'Confirmed',
+  recusado: 'Declined',
+  expirado: 'Expired',
+  desistiu: 'Left the waitlist',
 }
 
 export const ehFinal = (status: Status) => status !== 'em_espera' && status !== 'reservado'

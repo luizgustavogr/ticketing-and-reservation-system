@@ -12,11 +12,11 @@ from uuid import uuid4
 API = "http://127.0.0.1:8011/api"  # "localhost" perde 2 s por conexão no Windows
 # nome, ingressos, quantos compram, quantos entram na lista de espera
 EVENTOS = [
-    ("Mostra de curtas universitários", 60, 12, 0),
-    ("Stand-up no porão: noite de estreia", 40, 40, 18),
-    ("Orquestra na praça", 1200, 340, 0),
-    ("Festival de inverno: passaporte de três dias", 150, 150, 64),
-    ("Final do campeonato", 500, 210, 0),
+    ("Student short film night", 60, 12, 0),
+    ("Comedy cellar: opening night", 40, 40, 18),
+    ("Orchestra in the square", 1200, 340, 0),
+    ("Winter festival: weekend pass", 150, 150, 64),
+    ("Championship final", 500, 210, 0),
 ]
 
 
@@ -43,9 +43,9 @@ with ThreadPoolExecutor(16) as executor:
             list(
                 executor.map(
                     lambda i, e=evento, a=acao: enviar(
-                        f"/eventos/{e['id']}/{a}", {"comprador": f"exemplo-{i}"}
+                        f"/eventos/{e['id']}/{a}", {"comprador": f"sample-{i}"}
                     ),
                     range(quantidade),
                 )
             )
-        print(f"Evento {evento['id']}: {nome}")
+        print(f"Event {evento['id']}: {nome}")

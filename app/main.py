@@ -96,14 +96,14 @@ class Comprador(BaseModel):
 
 
 ERROS = {
-    EventoNaoEncontrado: (404, "Evento não encontrado"),
-    PedidoNaoEncontrado: (404, "Pedido não encontrado"),
-    Esgotado: (409, "Ingressos esgotados"),
-    HaIngressos: (409, "Ainda há ingressos, é só comprar"),
-    ForaDaEspera: (409, "O pedido não está mais em espera"),
-    ChaveReutilizada: (422, "Idempotency-Key já usada em outra compra"),
-    MuitaDisputa: (503, "Muita procura, tente novamente"),
-    SemConexaoLivre: (503, "Muita procura, tente novamente"),
+    EventoNaoEncontrado: (404, "Event not found"),
+    PedidoNaoEncontrado: (404, "Order not found"),
+    Esgotado: (409, "Sold out"),
+    HaIngressos: (409, "Tickets are still available, just buy one"),
+    ForaDaEspera: (409, "The order is no longer on the waitlist"),
+    ChaveReutilizada: (422, "Idempotency-Key already used for another order"),
+    MuitaDisputa: (503, "Demand is very high, try again"),
+    SemConexaoLivre: (503, "Demand is very high, try again"),
 }
 
 

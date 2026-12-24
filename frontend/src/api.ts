@@ -33,22 +33,22 @@ export function interpretar(acao: Acao, status: number, corpo: unknown): Resulta
   if (status === 200 || status === 201) return { tipo: 'pedido', pedido: corpo as Pedido }
   if (status === 409) return { tipo: acao === 'compras' ? 'esgotado' : 'ha-ingressos' }
   if (status === 503) {
-    return { tipo: 'incerto', mensagem: 'Muita procura neste momento. Tente de novo em instantes.' }
+    return { tipo: 'incerto', mensagem: 'Demand is very high right now. Try again in a moment.' }
   }
   if (status === 429) {
     // This one was not even looked at, but an earlier try with the same key may have worked.
-    return { tipo: 'incerto', mensagem: 'Muitas tentativas seguidas. Espere alguns segundos.' }
+    return { tipo: 'incerto', mensagem: 'Too many tries in a row. Wait a few seconds.' }
   }
   if (status >= 500) {
-    return { tipo: 'incerto', mensagem: 'O servidor não conseguiu responder.' }
+    return { tipo: 'incerto', mensagem: 'The server could not answer.' }
   }
-  if (status === 404) return { tipo: 'erro', mensagem: 'Este evento não existe mais.' }
+  if (status === 404) return { tipo: 'erro', mensagem: 'This event no longer exists.' }
   const detalhe = lerDetalhe(corpo)
   return {
     tipo: 'erro',
     mensagem: detalhe
-      ? `O pedido não foi aceito: ${detalhe}.`
-      : 'O pedido não foi aceito. Confira o nome e tente de novo.',
+      ? `Your order was not accepted: ${detalhe}.`
+      : 'Your order was not accepted. Check the name and try again.',
   }
 }
 
@@ -72,10 +72,10 @@ export async function pedirIngresso(
     const corpo: unknown = await resposta.json().catch(() => null)
     resultado =
       resposta.ok && corpo === null
-        ? { tipo: 'incerto', mensagem: 'A resposta chegou incompleta.' }
+        ? { tipo: 'incerto', mensagem: 'The answer arrived incomplete.' }
         : interpretar(acao, resposta.status, corpo)
   } catch {
-    resultado = { tipo: 'incerto', mensagem: 'A conexão falhou antes da resposta.' }
+    resultado = { tipo: 'incerto', mensagem: 'The connection failed before the answer.' }
   }
   if (resultado.tipo === 'pedido') {
     encerrarTentativa(acao, eventoId, resultado.pedido.pedido_id)
@@ -89,7 +89,7 @@ async function buscar(caminho: string, opcoes?: RequestInit): Promise<Response> 
   const resposta = await fetch(`/api${caminho}`, opcoes)
   if (!resposta.ok) {
     const corpo: unknown = await resposta.json().catch(() => null)
-    throw new ErroDaApi(resposta.status, lerDetalhe(corpo) ?? `Erro ${resposta.status}`)
+    throw new ErroDaApi(resposta.status, lerDetalhe(corpo) ?? `Error ${resposta.status}`)
   }
   return resposta
 }

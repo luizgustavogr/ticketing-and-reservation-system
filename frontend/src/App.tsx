@@ -8,10 +8,10 @@ import { TelaPedido } from './telas/TelaPedido'
 function NaoEncontrada() {
   return (
     <section className="aviso-pagina">
-      <h1>Página não encontrada</h1>
-      <p>O endereço pode ter sido digitado errado.</p>
+      <h1>Page not found</h1>
+      <p>The address may have been mistyped.</p>
       <Link className="botao" to="/">
-        Ver eventos
+        See events
       </Link>
     </section>
   )
@@ -27,28 +27,28 @@ export function App() {
   return (
     <>
       <a className="pular" href="#conteudo">
-        Pular para o conteúdo
+        Skip to content
       </a>
       <header className="topo">
         <Link className="marca" to="/">
           Tickets <span>Manager</span>
         </Link>
-        <nav aria-label="Principal">
+        <nav aria-label="Main">
           <NavLink to="/" end>
-            Eventos
+            Events
           </NavLink>
-          <NavLink to="/ao-vivo">Ao vivo</NavLink>
-          <NavLink to="/meus-ingressos">Meus ingressos</NavLink>
+          <NavLink to="/live">Live</NavLink>
+          <NavLink to="/my-tickets">My tickets</NavLink>
         </nav>
       </header>
       <main id="conteudo" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<TelaEventos />} />
-          <Route path="/eventos/:id" element={<ComId Tela={TelaEvento} />} />
-          <Route path="/pedidos/:id" element={<ComId Tela={TelaPedido} />} />
-          <Route path="/ao-vivo" element={<TelaPainel id={null} />} />
-          <Route path="/ao-vivo/:id" element={<ComId Tela={TelaPainel} />} />
-          <Route path="/meus-ingressos" element={<MyTickets />} />
+          <Route path="/events/:id" element={<ComId Tela={TelaEvento} />} />
+          <Route path="/orders/:id" element={<ComId Tela={TelaPedido} />} />
+          <Route path="/live" element={<TelaPainel id={null} />} />
+          <Route path="/live/:id" element={<ComId Tela={TelaPainel} />} />
+          <Route path="/my-tickets" element={<MyTickets />} />
           <Route path="*" element={<NaoEncontrada />} />
         </Routes>
       </main>

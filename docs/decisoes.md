@@ -45,3 +45,4 @@
 | Limit per visitor | By address, in Nginx: 10 purchases per second | Stops scripts before they reach the API | People sharing an address share the limit; tickets per person still needs login |
 | Load tests | A port without limits, reachable only from this computer | The tests simulate thousands of people from a single address | One more port, which must never be exposed |
 | Order page | Anyone with the number can see it | It shows no name or payment, and there is no login yet | Sequential numbers reveal how many orders exist |
+| Language of the site | English, including page addresses and API messages | The project is meant to be read by anyone | The API field names and routes stay in Portuguese, since changing them would break the contract |

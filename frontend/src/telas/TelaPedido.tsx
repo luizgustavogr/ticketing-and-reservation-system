@@ -10,12 +10,12 @@ import { chaveDoPedido } from '../tentativas'
 import { ehFinal, NOME_DO_STATUS, type Pedido, type Status } from '../tipos'
 
 const EXPLICACAO: Record<Status, string> = {
-  em_espera: 'Quando um ingresso voltar e for a sua vez, ele será reservado para você.',
-  reservado: 'O ingresso está separado para você. O pagamento está sendo processado.',
-  confirmado: 'Pagamento aprovado. O ingresso é seu.',
-  recusado: 'O pagamento foi negado e o ingresso voltou para a venda.',
-  expirado: 'O prazo acabou antes de o pagamento terminar. Se houve cobrança, ela será estornada.',
-  desistiu: 'Você saiu da lista de espera e não foi cobrado.',
+  em_espera: 'When a ticket comes back and it is your turn, it will be reserved for you.',
+  reservado: 'The ticket is set aside for you. Your payment is being processed.',
+  confirmado: 'Payment approved. The ticket is yours.',
+  recusado: 'The payment was declined and the ticket went back on sale.',
+  expirado: 'Time ran out before the payment finished. If you were charged, you will be refunded.',
+  desistiu: 'You left the waitlist and were not charged.',
 }
 
 export function TelaPedido({ id }: { id: number }) {
@@ -59,11 +59,11 @@ export function TelaPedido({ id }: { id: number }) {
   }, [eventId])
 
   const agora = useAgora(status === 'reservado')
-  const titulo = status ? NOME_DO_STATUS[status] : 'Carregando…'
-  useTitulo(`${titulo}: pedido ${id}`)
+  const titulo = status ? NOME_DO_STATUS[status] : 'Loading…'
+  useTitulo(`${titulo}: order ${id}`)
 
   if (naoExiste) {
-    return <AvisoDePagina titulo="Pedido não encontrado" texto="Confira o número do pedido." />
+    return <AvisoDePagina titulo="Order not found" texto="Check the order number." />
   }
 
   const chave = chaveDoPedido(id)
@@ -81,8 +81,8 @@ export function TelaPedido({ id }: { id: number }) {
     } catch (falha) {
       setErro(
         falha instanceof ErroDaApi && falha.status === 409
-          ? 'Você já saiu da espera: seu pedido mudou de situação.'
-          : 'Não foi possível sair da lista. Tente de novo.',
+          ? 'You are no longer on the waitlist: your order has changed.'
+          : 'Could not leave the waitlist. Try again.',
       )
     }
     setSaindo(false)
@@ -94,7 +94,7 @@ export function TelaPedido({ id }: { id: number }) {
       style={posterColors(eventName)}
     >
       <div className="ingresso-corpo">
-        <p className="ticket-event">{eventName || `Pedido ${id}`}</p>
+        <p className="ticket-event">{eventName || `Order ${id}`}</p>
         {eventName && <PosterArt name={eventName} />}
       </div>
       <div className="ticket-state">
@@ -104,45 +104,45 @@ export function TelaPedido({ id }: { id: number }) {
         </div>
         {status === 'em_espera' && pedido?.posicao != null && (
           <p className="estoque">
-            <strong>{numero(pedido.posicao)}º</strong>
+            <strong>#{numero(pedido.posicao)}</strong>
             <Line position={pedido.posicao} />
-            <span>{pedido.posicao === 1 ? 'Você é o próximo da fila' : 'Sua posição na fila'}</span>
+            <span>{pedido.posicao === 1 ? 'You are next in line' : 'Your place in line'}</span>
           </p>
         )}
         {restantes !== null && (
           <p className="estoque">
             <strong role="timer">{formatarTempo(restantes)}</strong>
-            <span>{restantes > 0 ? 'até a reserva expirar' : 'Prazo encerrado, aguardando a confirmação'}</span>
+            <span>{restantes > 0 ? 'until your reservation expires' : 'Time is up, waiting for confirmation'}</span>
           </p>
         )}
         {status && !ehFinal(status) && <SinalDaConexao conexao={conexao} />}
       </div>
       <div className="ingresso-canhoto">
         <Barcode order={id} valid={status === 'confirmado'} />
-        <p className="pedido-numero">Pedido {id}</p>
+        <p className="pedido-numero">Order {id}</p>
         <p role="alert" className="aviso">
           {erro}
         </p>
         {status === 'em_espera' && chave && (
           <button className="botao botao-contorno" onClick={sair} disabled={saindo}>
-            {saindo ? 'Saindo…' : 'Desistir da espera'}
+            {saindo ? 'Leaving…' : 'Leave the waitlist'}
           </button>
         )}
         {status === 'em_espera' && !chave && (
-          <p className="nota">Só é possível desistir no navegador em que o pedido foi feito.</p>
+          <p className="nota">You can only leave from the browser tab where you ordered.</p>
         )}
         {status && ehFinal(status) && status !== 'confirmado' && pedido && (
-          <Link className="botao" to={`/eventos/${pedido.evento_id}`}>
-            Tentar de novo
+          <Link className="botao" to={`/events/${pedido.evento_id}`}>
+            Try again
           </Link>
         )}
         {pedido && (
-          <Link className="ligacao" to={`/ao-vivo/${pedido.evento_id}`}>
-            Ver a venda ao vivo
+          <Link className="ligacao" to={`/live/${pedido.evento_id}`}>
+            Watch the sale live
           </Link>
         )}
         <Link className="ligacao" to="/">
-          Ver outros eventos
+          See other events
         </Link>
       </div>
     </article>

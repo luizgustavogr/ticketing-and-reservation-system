@@ -19,11 +19,11 @@ export const PALETTES: Palette[] = [
 
 /** Words that suggest a drawing. Without any of them, the name itself picks one. */
 const HINTS: [RegExp, Motif][] = [
-  [/orquestra|show|banda|m[uú]sica|jazz|rock|samba|concerto|dj/i, 'waves'],
-  [/stand-?up|teatro|pe[cç]a|com[eé]dia|mon[oó]logo/i, 'spotlight'],
-  [/final|campeonato|copa|jogo|futebol|cl[aá]ssico/i, 'pitch'],
-  [/festival|ver[aã]o|inverno|carnaval|festa/i, 'sun'],
-  [/mostra|cinema|filme|curtas|document[aá]rio/i, 'reel'],
+  [/orchestra|orquestra|show|band|banda|music|m[uú]sica|concert|jazz|rock|samba|dj/i, 'waves'],
+  [/stand-?up|theater|theatre|teatro|pe[cç]a|comedy|com[eé]dia|monologue|mon[oó]logo/i, 'spotlight'],
+  [/final|championship|campeonato|\bcup\b|copa|match|jogo|football|soccer|futebol|cl[aá]ssico/i, 'pitch'],
+  [/festival|summer|ver[aã]o|winter|inverno|carnival|carnaval|party|festa/i, 'sun'],
+  [/mostra|cinema|film|curtas|documentary|document[aá]rio/i, 'reel'],
 ]
 const MOTIFS: Motif[] = ['waves', 'spotlight', 'pitch', 'sun', 'reel', 'tiles']
 

@@ -24,16 +24,16 @@ export function Hall({ summary }: { summary: Resumo }) {
   const count = seatCount(capacidade)
   const { paid, held } = occupancy(capacidade, confirmados, reservados)
   const legend = [
-    { kind: 'paid', name: 'Confirmados', value: confirmados },
-    { kind: 'held', name: 'Reservados, pagando', value: reservados },
-    { kind: 'free', name: 'Disponíveis', value: disponiveis },
+    { kind: 'paid', name: 'Confirmed', value: confirmados },
+    { kind: 'held', name: 'Reserved, paying', value: reservados },
+    { kind: 'free', name: 'Available', value: disponiveis },
   ]
   return (
     <figure className="hall">
       <svg viewBox={`0 0 ${HALL.width} ${HALL.height}`} aria-hidden="true">
         <path className="stage" d="M385 0 H615 L590 74 Q500 98 410 74 Z" />
         <text className="stage-name" x={HALL.width / 2} y={50}>
-          palco
+          stage
         </text>
         <Dots count={count} paid={paid} held={held} />
       </svg>
@@ -50,7 +50,7 @@ export function Hall({ summary }: { summary: Resumo }) {
           ))}
         </dl>
         {count < capacidade && (
-          <p className="note">Cada ponto vale cerca de {numero(Math.round(capacidade / count))} ingressos.</p>
+          <p className="note">Each dot is worth about {numero(Math.round(capacidade / count))} tickets.</p>
         )}
       </figcaption>
     </figure>
@@ -62,19 +62,19 @@ export function Pace({ summary }: { summary: Resumo | null }) {
   const peak = Math.max(...bars)
   return (
     <section className="pace">
-      <h2>Ritmo da venda</h2>
+      <h2>Sales pace</h2>
       <p>
-        <strong>{numero(Math.round(bars.at(-1)!))}</strong> por segundo
-        {peak > 0 && <span className="note"> · pico de {numero(Math.round(peak))}</span>}
+        <strong>{numero(Math.round(bars.at(-1)!))}</strong> per second
+        {peak > 0 && <span className="note"> · peak of {numero(Math.round(peak))}</span>}
       </p>
       <div className="bars" aria-hidden="true">
         {bars.map((value, i) => (
-          <span key={i} title={`há ${bars.length - 1 - i} s: ${numero(Math.round(value))} por segundo`}>
+          <span key={i} title={`${bars.length - 1 - i} s ago: ${numero(Math.round(value))} per second`}>
             <i style={{ height: `${peak ? (100 * value) / peak : 0}%` }} />
           </span>
         ))}
       </div>
-      <p className="note">Último minuto, desde que esta tela foi aberta.</p>
+      <p className="note">Last minute, since this screen was opened.</p>
     </section>
   )
 }
