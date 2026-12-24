@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { buscarEvento, ErroDaApi, pedirIngresso } from '../api'
-import { AvisoDePagina, numero, SinalDaConexao } from '../componentes'
+import { AvisoDePagina, Meter, numero, SinalDaConexao } from '../componentes'
 import { useAoVivo, useTitulo } from '../ganchos'
+import { PosterArt, posterColors } from '../Poster'
 import { gravar, ler, tentativaPendente, type Acao } from '../tentativas'
 import type { Evento, Resumo } from '../tipos'
 
@@ -82,9 +83,15 @@ export function TelaEvento({ id }: { id: number }) {
         : 'Entrar na lista de espera'
 
   return (
-    <article className="ingresso">
-      <div className="ingresso-corpo">
+    <article className="event" style={posterColors(atual?.nome ?? '')}>
+      <div className="event-poster">
         <h1>{atual?.nome ?? 'Carregando…'}</h1>
+        {atual && <PosterArt name={atual.nome} />}
+        {esgotado && <span className="strip">Esgotado</span>}
+      </div>
+
+      <form className="event-buy" onSubmit={enviar}>
+        <SinalDaConexao conexao={conexao} />
         <p className="estoque">
           <strong>{disponiveis === undefined ? '–' : numero(disponiveis)}</strong>
           <span>
@@ -92,11 +99,7 @@ export function TelaEvento({ id }: { id: number }) {
             {atual && ` de ${numero(atual.capacidade)}`}
           </span>
         </p>
-        {esgotado && <p className="carimbo carimbo-grande">Esgotado</p>}
-        <SinalDaConexao conexao={conexao} />
-      </div>
-
-      <form className="ingresso-canhoto" onSubmit={enviar}>
+        {atual && <Meter capacity={atual.capacidade} available={atual.disponiveis} />}
         <h2>{acao === 'compras' ? 'Seu ingresso' : 'Lista de espera'}</h2>
         {acao === 'espera' && (
           <p>
@@ -127,6 +130,12 @@ export function TelaEvento({ id }: { id: number }) {
         <button className="botao" disabled={enviando || !atual}>
           {rotulo}
         </button>
+        {acao === 'compras' && (
+          <p className="nota">
+            O ingresso fica reservado para você enquanto o pagamento (simulado) é feito. Nenhum dado
+            de cartão é pedido.
+          </p>
+        )}
         <Link className="ligacao" to={`/ao-vivo/${id}`}>
           Ver a venda ao vivo
         </Link>

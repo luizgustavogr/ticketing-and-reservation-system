@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { buscarPedido, desistir, ErroDaApi } from '../api'
+import { buscarEvento, buscarPedido, desistir, ErroDaApi } from '../api'
 import { AvisoDePagina, numero, SinalDaConexao } from '../componentes'
 import { formatarTempo, segundosRestantes } from '../contagem'
+import { Barcode, Line } from '../Ticket'
 import { useAgora, useAoVivo, useTitulo } from '../ganchos'
+import { PosterArt, posterColors } from '../Poster'
 import { chaveDoPedido } from '../tentativas'
 import { ehFinal, NOME_DO_STATUS, type Pedido, type Status } from '../tipos'
 
@@ -18,6 +20,7 @@ const EXPLICACAO: Record<Status, string> = {
 
 export function TelaPedido({ id }: { id: number }) {
   const [inicial, setInicial] = useState<Pedido | null>(null)
+  const [eventName, setEventName] = useState('')
   const [diferenca, setDiferenca] = useState(0)
   const [naoExiste, setNaoExiste] = useState(false)
   const [desistido, setDesistido] = useState<Pedido | null>(null)
@@ -44,6 +47,17 @@ export function TelaPedido({ id }: { id: number }) {
 
   const pedido = desistido ?? dados ?? inicial
   const status = pedido?.status
+  const eventId = pedido?.evento_id
+  useEffect(() => {
+    if (eventId === undefined) return
+    const control = new AbortController()
+    // Only decorates the ticket: without the name, everything else still works.
+    buscarEvento(eventId, control.signal)
+      .then((event) => setEventName(event.nome))
+      .catch(() => {})
+    return () => control.abort()
+  }, [eventId])
+
   const agora = useAgora(status === 'reservado')
   const titulo = status ? NOME_DO_STATUS[status] : 'Carregando…'
   useTitulo(`${titulo}: pedido ${id}`)
@@ -75,9 +89,15 @@ export function TelaPedido({ id }: { id: number }) {
   }
 
   return (
-    <article className={`ingresso pedido pedido-${status ?? 'carregando'}`}>
+    <article
+      className={`ingresso pedido pedido-${status ?? 'carregando'}`}
+      style={posterColors(eventName)}
+    >
       <div className="ingresso-corpo">
-        <p className="pedido-numero">Pedido {id}</p>
+        <p className="ticket-event">{eventName || `Pedido ${id}`}</p>
+        {eventName && <PosterArt name={eventName} />}
+      </div>
+      <div className="ticket-state">
         <div role="status">
           <h1>{titulo}</h1>
           {status && <p>{EXPLICACAO[status]}</p>}
@@ -85,6 +105,7 @@ export function TelaPedido({ id }: { id: number }) {
         {status === 'em_espera' && pedido?.posicao != null && (
           <p className="estoque">
             <strong>{numero(pedido.posicao)}º</strong>
+            <Line position={pedido.posicao} />
             <span>{pedido.posicao === 1 ? 'Você é o próximo da fila' : 'Sua posição na fila'}</span>
           </p>
         )}
@@ -97,6 +118,8 @@ export function TelaPedido({ id }: { id: number }) {
         {status && !ehFinal(status) && <SinalDaConexao conexao={conexao} />}
       </div>
       <div className="ingresso-canhoto">
+        <Barcode order={id} valid={status === 'confirmado'} />
+        <p className="pedido-numero">Pedido {id}</p>
         <p role="alert" className="aviso">
           {erro}
         </p>

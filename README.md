@@ -6,7 +6,7 @@ O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobr
 
 ![Painel ao vivo durante um teste de carga](docs/imagens/painel.png)
 
-*Painel ao vivo durante um teste de carga: 5.000 compradores simultâneos disputando 2.000 ingressos.*
+*Live panel during a load test: 2,000 simultaneous people, 1,500 tickets. Each dot is worth 3 tickets: green is paid, yellow is being paid.*
 
 ## Destaques
 
@@ -30,6 +30,8 @@ O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobr
 **No celular, em tema escuro**
 
 ![Telas no celular](docs/imagens/celular.png)
+
+Each event gets its own poster, drawn from its name: colors and drawing are always the same for the same name, and no image needs to be uploaded.
 
 ## Tecnologias
 
@@ -217,6 +219,8 @@ app/          API, worker e rotinas
 carga/        testes de carga, cenários de falha e eventos de exemplo
 docs/         contrato da API, decisões, problemas e cenários
 frontend/     site em React
+  look.ts       colors and drawing of each poster
+  Hall.tsx      the audience of the live panel
 migracoes/    mudanças no banco
 monitoring/   Prometheus settings and the Grafana dashboard
 nginx/        entrada e distribuição entre as APIs
