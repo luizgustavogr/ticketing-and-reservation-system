@@ -81,6 +81,18 @@ jobs:
           for esperado in '"consistente":true' '"confirmados":100,' '"vendidos_a_mais":0' '"cobrados_sem_ingresso":0'; do
             echo "$resultado" | grep -qF "$esperado" || { echo "::error::faltou $esperado"; exit 1; }
           done
+      - name: 300 people compete for 100 numbered seats
+        env:
+          COMPRADORES: 300
+          INGRESSOS: 100
+          SEATED: 1
+        run: |
+          docker compose run --rm -T --no-deps k6 2>&1 | tee seats.txt
+          result=$(grep 'AUDITORIA FINAL' seats.txt | tr -d '\\')
+          for expected in '"consistente":true' '"vendidos_a_mais":0' '"cobrados_sem_ingresso":0'; do
+            echo "$result" | grep -qF "$expected" || { echo "::error::missing $expected"; exit 1; }
+          done
+          if echo "$result" | grep -qF '"confirmados":0,'; then echo '::error::nothing was sold'; exit 1; fi
       - name: Attacks are refused
         run: python3 carga/security.py
       - name: Logs do sistema

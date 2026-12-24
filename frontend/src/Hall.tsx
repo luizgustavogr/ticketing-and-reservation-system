@@ -4,13 +4,29 @@ import { usePace } from './pace'
 import { arrange, HALL, occupancy, seatCount } from './seats'
 import type { Resumo } from './tipos'
 
-const Dots = memo(function Dots(props: { count: number; paid: number; held: number }) {
-  const seats = useMemo(() => arrange(props.count), [props.count])
-  const radius = Math.min(13, 190 / Math.sqrt(props.count))
+const KINDS = { p: 'seat paid', h: 'seat held', f: 'seat' }
+
+/** One letter per dot, as a string, so that nothing is drawn again when nothing changed. */
+function dotKinds(summary: Resumo): string {
+  const count = seatCount(summary.capacidade)
+  if (summary.seated) {
+    const dots = Array<string>(count).fill('f')
+    for (const seat of summary.seats_held) dots[seat - 1] = 'h'
+    for (const seat of summary.seats_paid) dots[seat - 1] = 'p'
+    return dots.join('')
+  }
+  const { paid, held } = occupancy(summary.capacidade, summary.confirmados, summary.reservados)
+  return 'p'.repeat(paid) + 'h'.repeat(held) + 'f'.repeat(Math.max(0, count - paid - held))
+}
+
+const Dots = memo(function Dots({ kinds }: { kinds: string }) {
+  const count = kinds.length
+  const seats = useMemo(() => arrange(count), [count])
+  const radius = Math.min(13, 190 / Math.sqrt(count))
   return seats.map((seat, i) => (
     <circle
       key={i}
-      className={i < props.paid ? 'seat paid' : i < props.paid + props.held ? 'seat held' : 'seat'}
+      className={KINDS[kinds[i] as keyof typeof KINDS]}
       cx={seat.x}
       cy={seat.y}
       r={radius}
@@ -18,11 +34,10 @@ const Dots = memo(function Dots(props: { count: number; paid: number; held: numb
   ))
 })
 
-/** The audience filling up, from the stage outwards. The legend carries the exact numbers. */
+/** The audience: the seats people chose or, without seats, filling up from the stage. The legend carries the exact numbers. */
 export function Hall({ summary }: { summary: Resumo }) {
   const { capacidade, confirmados, reservados, disponiveis } = summary
   const count = seatCount(capacidade)
-  const { paid, held } = occupancy(capacidade, confirmados, reservados)
   const legend = [
     { kind: 'paid', name: 'Confirmed', value: confirmados },
     { kind: 'held', name: 'Reserved, paying', value: reservados },
@@ -35,7 +50,7 @@ export function Hall({ summary }: { summary: Resumo }) {
         <text className="stage-name" x={HALL.width / 2} y={50}>
           stage
         </text>
-        <Dots count={count} paid={paid} held={held} />
+        <Dots kinds={dotKinds(summary)} />
       </svg>
       <figcaption>
         <dl className="legend">

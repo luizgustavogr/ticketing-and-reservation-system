@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { buscarEvento, buscarPedido } from '../api'
 import { useRepetir, useTitulo } from '../ganchos'
 import { PosterArt, posterColors } from '../Poster'
+import { seatName } from '../seats'
 import { myOrders } from '../tentativas'
-import { NOME_DO_STATUS, type Pedido } from '../tipos'
+import { holdsTicket, NOME_DO_STATUS, type Evento, type Pedido } from '../tipos'
 
 const LIMIT = 20
-type Ticket = { order: Pedido; name: string }
+type Ticket = { order: Pedido; event: Evento }
 
 export function MyTickets() {
   const [ids] = useState(() => myOrders().slice(0, LIMIT))
@@ -22,7 +23,7 @@ export function MyTickets() {
       const answers = await Promise.allSettled(
         ids.map(async (id) => {
           const { pedido } = await buscarPedido(id, signal)
-          return { order: pedido, name: (await buscarEvento(pedido.evento_id, signal)).nome }
+          return { order: pedido, event: await buscarEvento(pedido.evento_id, signal) }
         }),
       )
       if (signal.aborted) return
@@ -52,17 +53,18 @@ export function MyTickets() {
       )}
       {!!tickets?.length && (
         <ul className="stubs">
-          {tickets.map(({ order, name }) => (
-            <li key={order.pedido_id} className="stub" style={posterColors(name)}>
+          {tickets.map(({ order, event }) => (
+            <li key={order.pedido_id} className="stub" style={posterColors(event.nome)}>
               <div className="stub-art">
-                <PosterArt name={name} />
+                <PosterArt name={event.nome} />
               </div>
               <div>
                 <h2>
-                  <Link to={`/orders/${order.pedido_id}`}>{name}</Link>
+                  <Link to={`/orders/${order.pedido_id}`}>{event.nome}</Link>
                 </h2>
                 <p>
-                  Order {order.pedido_id}:{' '}
+                  Order {order.pedido_id}
+                  {order.seat && holdsTicket(order.status) ? `, seat ${seatName(order.seat, event.capacidade)}` : ''}:{' '}
                   <span className={`marca-status ${order.status}`}>{NOME_DO_STATUS[order.status]}</span>
                 </p>
               </div>

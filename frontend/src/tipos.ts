@@ -6,6 +6,7 @@ export type Evento = {
   nome: string
   capacidade: number
   disponiveis: number
+  seated: boolean
   em_espera: number
 }
 
@@ -14,6 +15,7 @@ export type Pedido = {
   evento_id: number
   status: Status
   expira_em: string | null
+  seat: number | null
   posicao: number | null
 }
 
@@ -22,6 +24,9 @@ export type Resumo = {
   nome: string
   capacidade: number
   disponiveis: number
+  seated: boolean
+  seats_paid: number[]
+  seats_held: number[]
   reservados: number
   confirmados: number
   recusados: number
@@ -41,3 +46,5 @@ export const NOME_DO_STATUS: Record<Status, string> = {
 }
 
 export const ehFinal = (status: Status) => status !== 'em_espera' && status !== 'reservado'
+
+export const holdsTicket = (status: Status) => status === 'reservado' || status === 'confirmado'

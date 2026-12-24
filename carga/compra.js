@@ -10,10 +10,14 @@ const INGRESSOS = Number(__ENV.INGRESSOS);
 const CLIQUES = Number(__ENV.CLIQUES || 1); // 2 simula o clique duplo
 const ESPERA = __ENV.ESPERA === '1'; // quem fica de fora entra na lista de espera
 
+// Numbered seats: each buyer tries random seats until getting one or hearing "sold out".
+const SEATED = __ENV.SEATED === '1';
+
 const confirmadas = new Counter('compras_confirmadas');
 const repetidas = new Counter('compras_repetidas');
 const esgotadas = new Counter('compras_esgotadas');
 const naEspera = new Counter('entraram_na_espera');
+const seatsLost = new Counter('seats_lost_to_someone_faster');
 const erros = new Counter('compras_com_erro');
 const duracaoConfirmadas = new Trend('duracao_confirmadas', true);
 
@@ -38,7 +42,7 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 export function setup() {
   const r = http.post(
     `${API}/eventos`,
-    JSON.stringify({ nome: __ENV.EVENTO, capacidade: INGRESSOS }),
+    JSON.stringify({ nome: __ENV.EVENTO, capacidade: INGRESSOS, seated: SEATED }),
     json,
   );
   if (r.status !== 201) throw new Error(`Falha ao criar evento: ${r.status} ${r.body}`);
@@ -46,7 +50,29 @@ export function setup() {
   return { eventoId: r.json('id') };
 }
 
+function chooseSeats(eventoId) {
+  const tried = new Set();
+  while (tried.size < INGRESSOS) {
+    let seat = 1 + Math.floor(Math.random() * INGRESSOS);
+    while (tried.has(seat)) seat = (seat % INGRESSOS) + 1;
+    tried.add(seat);
+    const r = http.post(
+      `${API}/eventos/${eventoId}/compras`,
+      JSON.stringify({ comprador: `comprador-${__VU}`, seat }),
+      { headers: { ...json.headers, 'Idempotency-Key': `${eventoId}-${__VU}-${seat}` } },
+    );
+    if (r.status === 201) {
+      confirmadas.add(1);
+      return duracaoConfirmadas.add(r.timings.duration);
+    }
+    if (r.status !== 409) return erros.add(1);
+    if (r.json('code') !== 'seat_taken') return esgotadas.add(1);
+    seatsLost.add(1);
+  }
+}
+
 export default function ({ eventoId }) {
+  if (SEATED) return chooseSeats(eventoId);
   const dados = JSON.stringify({ comprador: `comprador-${__VU}` });
   const comChave = (chave) => ({ headers: { ...json.headers, 'Idempotency-Key': chave } });
   const chave = `evento-${eventoId}-comprador-${__VU}`;

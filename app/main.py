@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import TimeoutError as SemConexaoLivre
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +33,8 @@ from app.espera import (
 )
 from app.gate import Gate
 from app.metrics import DB_CONNECTIONS, LIVE_SCREENS, RequestMetrics, serve_metrics
-from app.modelos import Cobranca, Evento, Pedido, Status
+from app.modelos import HOLDS_TICKET, Cobranca, Evento, Pedido, Status
+from app.seats import MAX_SEATS, SeatInvalid, SeatRequired, SeatTaken
 from app.stock import AVAILABLE, SHARDS, create_event
 
 # Um nome inválido derruba a API na inicialização, em vez de falhar na venda.
@@ -89,10 +90,21 @@ def _name(max_length: int):
 class NovoEvento(BaseModel):
     nome: _name(200)
     capacidade: int = Field(gt=0, le=1_000_000)
+    seated: bool = False
+
+    @model_validator(mode="after")
+    def _fits_on_the_map(self):
+        if self.seated and self.capacidade > MAX_SEATS:
+            raise ValueError(f"an event with numbered seats can have at most {MAX_SEATS}")
+        return self
 
 
 class Comprador(BaseModel):
     comprador: _name(100)
+
+
+class NewPurchase(Comprador):
+    seat: int | None = Field(default=None, ge=1, le=MAX_SEATS)
 
 
 ERROS = {
@@ -102,22 +114,29 @@ ERROS = {
     HaIngressos: (409, "Tickets are still available, just buy one"),
     ForaDaEspera: (409, "The order is no longer on the waitlist"),
     ChaveReutilizada: (422, "Idempotency-Key already used for another order"),
+    SeatRequired: (422, "Choose a seat"),
+    SeatInvalid: (422, "This event has no such seat"),
+    SeatTaken: (409, "Seat already taken"),
     MuitaDisputa: (503, "Demand is very high, try again"),
     SemConexaoLivre: (503, "Demand is very high, try again"),
 }
 
 
-def _tratar(status: int, mensagem: str):
+# For whoever needs to tell apart two answers with the same status.
+CODES = {SeatTaken: "seat_taken"}
+
+
+def _tratar(status: int, mensagem: str, code: str | None):
     async def tratar(*_):
-        return Response(
-            f'{{"detail":"{mensagem}"}}', status_code=status, media_type="application/json"
+        return JSONResponse(
+            {"detail": mensagem, **({"code": code} if code else {})}, status_code=status
         )
 
     return tratar
 
 
 for erro, (status, mensagem) in ERROS.items():
-    app.add_exception_handler(erro, _tratar(status, mensagem))
+    app.add_exception_handler(erro, _tratar(status, mensagem, CODES.get(erro)))
 
 
 @app.exception_handler(RequestValidationError)
@@ -134,6 +153,7 @@ def ver(pedido: Pedido, posicao: int | None = None) -> dict:
         "evento_id": pedido.evento_id,
         "status": pedido.status,
         "expira_em": pedido.expira_em,
+        "seat": pedido.seat,
         "posicao": posicao,
     }
 
@@ -151,8 +171,8 @@ async def listar_eventos(sessao: SessaoDasTelas, limite: Annotated[int, Query(ge
 @app.post("/eventos", status_code=201)
 async def criar_evento(dados: NovoEvento, sessao: Sessao):
     # Only that strategy, kept for comparison, looks for tickets in the shards.
-    shards = SHARDS if ESTRATEGIA == "sharded" else 0
-    evento = await create_event(sessao, dados.nome, dados.capacidade, shards)
+    shards = SHARDS if ESTRATEGIA == "sharded" and not dados.seated else 0
+    evento = await create_event(sessao, dados.nome, dados.capacidade, shards, dados.seated)
     return (await ver_eventos(sessao, Evento.id == evento.id))[0]
 
 
@@ -165,9 +185,11 @@ async def consultar_evento(evento_id: Id, sessao: SessaoDasTelas):
 
 
 @app.post("/eventos/{evento_id}/compras", status_code=201)
-async def criar_compra(evento_id: Id, dados: Comprador, chave: Chave, resposta: Response):
-    if grouped := GROUPED.get(ESTRATEGIA):
-        pedido, novo = await grouped.buy(evento_id, dados.comprador, chave)
+async def criar_compra(evento_id: Id, dados: NewPurchase, chave: Chave, resposta: Response):
+    # Seats are always sold in groups, even when comparing the other strategies.
+    grouped = GROUPED.get(ESTRATEGIA) or (batcher if dados.seat else None)
+    if grouped:
+        pedido, novo = await grouped.buy(evento_id, dados.comprador, chave, dados.seat)
         if novo:
             return ver(pedido)
         resposta.status_code = 200
@@ -247,6 +269,10 @@ async def auditoria(evento_id: Id, sessao: Sessao):
                     Cobranca.status.is_distinct_from("aprovada"),
                 )
                 .label("ingressos_sem_cobranca"),
+                Evento.seated,
+                func.count(Pedido.seat.distinct())
+                .filter(Pedido.status.in_(HOLDS_TICKET))
+                .label("seats_taken"),
             )
             .outerjoin(Pedido, Pedido.evento_id == Evento.id)
             .outerjoin(Cobranca, Cobranca.pedido_id == Pedido.id)
@@ -261,5 +287,7 @@ async def auditoria(evento_id: Id, sessao: Sessao):
         **linha._mapping,
         "vendidos_a_mais": max(0, ocupados - linha.capacidade),
         "espera_com_ingresso_livre": linha.em_espera > 0 and linha.disponiveis > 0,
-        "consistente": ocupados + linha.disponiveis == linha.capacidade,
+        "consistente": ocupados + linha.disponiveis == linha.capacidade
+        # Every ticket with its own seat, or no seats at all.
+        and linha.seats_taken == (ocupados if linha.seated else 0),
     }

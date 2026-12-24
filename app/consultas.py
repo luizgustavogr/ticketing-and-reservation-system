@@ -21,6 +21,12 @@ CONTAGENS = [
 ]
 
 
+def _seats(status: Status):
+    """Seats of an event in that situation. Always empty in general admission."""
+    chosen = func.array_agg(Pedido.seat).filter(Pedido.status == status, Pedido.seat.is_not(None))
+    return func.coalesce(chosen, literal([], ARRAY(Integer)))
+
+
 def _entre(coluna, ids: list[int]):
     # Um único parâmetro, por maior que seja a lista.
     return coluna == any_(literal(ids, ARRAY(Integer)))
@@ -38,6 +44,7 @@ async def ver_eventos(sessao: AsyncSession, *filtros, limite: int = 1) -> list[d
             Evento.nome,
             Evento.capacidade,
             AVAILABLE.label("disponiveis"),
+            Evento.seated,
             na_espera.label("em_espera"),
         )
         .where(*filtros)
@@ -65,6 +72,9 @@ async def ver_resumos(sessao: AsyncSession, ids: list[int]) -> dict[int, dict]:
             Evento.nome,
             Evento.capacidade,
             AVAILABLE.label("disponiveis"),
+            Evento.seated,
+            _seats(Status.CONFIRMADO).label("seats_paid"),
+            _seats(Status.RESERVADO).label("seats_held"),
             *CONTAGENS,
             func.array(ultimos, type_=ARRAY(JSON)).label("ultimos"),
         )
@@ -95,6 +105,7 @@ async def ver_pedidos(sessao: AsyncSession, ids: list[int]) -> dict[int, dict]:
             Pedido.evento_id,
             Pedido.status,
             Pedido.expira_em,
+            Pedido.seat,
             fila.c.posicao,
         )
         .outerjoin(fila, fila.c.id == Pedido.id)

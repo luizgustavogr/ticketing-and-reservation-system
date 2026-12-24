@@ -118,6 +118,7 @@ services:
       INGRESSOS: ${INGRESSOS:-500}
       CLIQUES: ${CLIQUES:-1}
       ESPERA: ${ESPERA:-0}
+      SEATED: ${SEATED:-0}
       WAIT_PAYMENTS: ${WAIT_PAYMENTS:-1}
       EVENTO: ${EVENTO:-Load test show}
       K6_WEB_DASHBOARD: "true"

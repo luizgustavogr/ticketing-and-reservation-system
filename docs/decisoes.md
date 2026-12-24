@@ -46,3 +46,8 @@
 | Load tests | A port without limits, reachable only from this computer | The tests simulate thousands of people from a single address | One more port, which must never be exposed |
 | Order page | Anyone with the number can see it | It shows no name or payment, and there is no login yet | Sequential numbers reveal how many orders exist |
 | Language of the site | English, including page addresses and API messages | The project is meant to be read by anyone | The API field names and routes stay in Portuguese, since changing them would break the contract |
+| Seats | Each event is either seated or general admission | Theaters and open shows work differently, and general admission keeps its speed | Two ways of buying to maintain |
+| When a seat is taken | On purchase; clicking only selects | Nobody can block seats without buying, and there is no deadline to manage | Someone may lose the seat while typing their name, and is told right away |
+| No seat sold twice | The event row is locked while seats are given, and a unique index covers mistakes | Purchases already lock that row, so it costs one query per group | The rule lives in two places |
+| Returned seat | Goes to the first on the waitlist, closest to the stage first | Keeps the rule that nobody waits while there is a free ticket | People on the waitlist do not choose |
+| Seats on the map | At most 600 per event; rows and numbers come from the layout | One dot per seat still fits a phone, by scrolling | Changing the layout would rename seats already sold; arenas would need sections |

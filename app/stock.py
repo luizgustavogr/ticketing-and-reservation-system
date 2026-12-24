@@ -32,9 +32,13 @@ _in_shards = (
 AVAILABLE = Evento.disponiveis + _in_shards
 
 
-async def create_event(sessao: AsyncSession, nome: str, capacity: int, shards: int) -> Evento:
+async def create_event(
+    sessao: AsyncSession, nome: str, capacity: int, shards: int, seated: bool = False
+) -> Evento:
     """With zero shards, the whole stock stays in the event row."""
-    evento = Evento(nome=nome, capacidade=capacity, disponiveis=0 if shards else capacity)
+    evento = Evento(
+        nome=nome, capacidade=capacity, disponiveis=0 if shards else capacity, seated=seated
+    )
     sessao.add(evento)
     await sessao.flush()
     if shards:

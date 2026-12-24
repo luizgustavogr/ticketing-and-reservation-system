@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.banco import criar_sessao, criar_sessao_direta
 from app.modelos import Evento, Pedido, Status
+from app.seats import SeatRequired
 from app.stock import AVAILABLE, take_from_shard
 
 MAX_TENTATIVAS = 20
@@ -32,7 +33,7 @@ class Esgotado(Exception):
 
 
 class ChaveReutilizada(Exception):
-    """A mesma chave chegou com outro evento ou outro comprador."""
+    """A mesma chave chegou com outro evento, outro comprador ou outro assento."""
 
 
 def conferir_dono(pedido: Pedido, evento_id: int, comprador: str) -> Pedido:
@@ -185,7 +186,7 @@ async def comprar(
     # o esgotaram também estão visíveis, e "sem pedido" quer dizer mesmo esgotado.
     linha = (
         await sessao.execute(
-            select(AVAILABLE.label("disponiveis"), Pedido)
+            select(AVAILABLE.label("disponiveis"), Evento.seated, Pedido)
             .outerjoin(Pedido, Pedido.chave_idempotencia == chave)
             .where(Evento.id == evento_id)
         )
@@ -194,6 +195,8 @@ async def comprar(
         raise EventoNaoEncontrado
     if linha.Pedido is not None:
         return conferir_dono(linha.Pedido, evento_id, comprador), False
+    if linha.seated:  # seats are only sold in groups, whatever the strategy
+        raise SeatRequired
     if linha.disponiveis <= 0:
         raise Esgotado
 

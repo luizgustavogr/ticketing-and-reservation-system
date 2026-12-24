@@ -229,6 +229,21 @@ version without protections:
 Dependencies have no known vulnerabilities (`pip-audit` and `npm audit`), and no secret was found in the Git history.
 The attacks leave events named "security" behind.
 
+## Numbered seats
+
+2,000 people choosing random seats at the same time, in an event with 500, trying another one whenever they lost.
+Run on 2026-12-24 with `SEATED=1 COMPRADORES=2000 INGRESSOS=500 docker compose run --rm k6`:
+
+| What | Result |
+|---|---|
+| Seats sold twice | 0 |
+| Tries lost to someone faster | 5,089 |
+| p95 of each try | 0.83 s |
+| Errors | 0 |
+| Final audit | Consistent: 462 paid tickets, 462 different seats, 38 back on sale |
+
+508 purchases were accepted because seats from declined payments were sold again.
+
 ## Casos cobertos por testes automatizados
 
 `uv run pytest` verifica situações difíceis de acertar em um teste de carga:
@@ -248,12 +263,14 @@ The attacks leave events named "security" behind.
 - Desistir do pedido de outra pessoa: recusado.
 - Groups of purchases: exact stock with four processes at once, one order per key, and one invalid purchase does not take down the group.
 - Database down during a group: everyone in it gets the error at once.
+- Seats: 80 people after the same one, 150 filling a hall of 60, returned seats inherited by the waitlist, and a repeated seat refused by the database itself.
 - Redis: exact stock, a returned ticket reopens the sale, and sales continue without it.
 
 `npm --prefix frontend test` verifica as telas:
 
 - Resposta perdida: repete com a mesma chave, mesmo se esgotar ou a página for recarregada.
 - "Esgotado" leva à lista de espera, e "ainda há ingressos" leva de volta à compra.
+- Choosing a seat by map or by fields, losing it to someone else, and keeping it when the answer is lost.
 - As conexões ao vivo são fechadas ao sair da tela ou quando o pedido termina.
 
 ## O que ainda não foi testado

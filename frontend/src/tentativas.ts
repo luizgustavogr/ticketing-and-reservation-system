@@ -6,7 +6,7 @@
  * só a resposta se perdeu, a pessoa recebe o mesmo pedido em vez de comprar dois.
  */
 export type Acao = 'compras' | 'espera'
-export type Tentativa = { chave: string; comprador: string }
+export type Tentativa = { chave: string; comprador: string; seat?: number | null }
 
 const memoria = new Map<string, string>()
 
@@ -46,11 +46,16 @@ export function tentativaPendente(acao: Acao, eventoId: number): Tentativa | nul
 }
 
 /** Grava a chave antes do envio, para ela sobreviver a uma página recarregada. */
-export function iniciarTentativa(acao: Acao, eventoId: number, comprador: string): string {
+export function iniciarTentativa(
+  acao: Acao,
+  eventoId: number,
+  comprador: string,
+  seat: number | null = null,
+): string {
   const pendente = tentativaPendente(acao, eventoId)
-  if (pendente?.comprador === comprador) return pendente.chave
+  if (pendente?.comprador === comprador && (pendente.seat ?? null) === seat) return pendente.chave
   const chave = novaChave()
-  gravar(nomeDaTentativa(acao, eventoId), JSON.stringify({ chave, comprador }))
+  gravar(nomeDaTentativa(acao, eventoId), JSON.stringify({ chave, comprador, seat }))
   return chave
 }
 

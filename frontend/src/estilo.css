@@ -36,7 +36,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 main:focus { outline: none; }
 strong, dd { font-variant-numeric: tabular-nums; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 
 .topo, main { width: min(100% - 2rem, 76rem); margin-inline: auto; }
 .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; padding-block: 1.25rem; }
@@ -117,7 +117,27 @@ main { padding-block: 0.75rem 5rem; }
 .estoque span { font-weight: 600; }
 .event-buy h2 { margin-top: 0.75rem; }
 .event-buy label { font-weight: 600; margin-bottom: -0.6rem; }
-.event-buy input { width: 100%; padding: 0.8rem 0.9rem; border: 1.5px solid var(--muted); border-radius: 0.6rem; background: var(--page); }
+.event-buy input, .event-buy select { width: 100%; padding: 0.8rem 0.9rem; border: 1.5px solid var(--muted); border-radius: 0.6rem; background: var(--page); }
+
+/* Seats: drawn with the colors of the poster they replace */
+.seat-map { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 1rem; padding: 0 clamp(0.5rem, 2vw, 1.5rem) 1.75rem; }
+.seat-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.seat-scroll svg { display: block; width: 100%; min-width: calc(var(--dots) * 10px); }
+.map-stage { fill: var(--poster-ink); }
+.map-stage-name { fill: var(--ground); font: 800 26px var(--display); text-anchor: middle; }
+.pick { fill: transparent; stroke: var(--poster-ink); stroke-width: 2.5; cursor: pointer; transition: r 0.15s; }
+.pick:hover { fill: color-mix(in srgb, var(--poster-ink) 35%, transparent); }
+.pick.taken { fill: var(--poster-ink); stroke: none; opacity: 0.22; cursor: not-allowed; }
+.pick.mine { fill: var(--poster-ink); opacity: 1; }
+.seat-map figcaption { display: flex; justify-content: center; gap: 1.5rem; font-weight: 600; }
+.key { display: flex; align-items: center; gap: 0.5rem; }
+.key::before { content: ''; width: 0.95rem; height: 0.95rem; border: 2px solid var(--poster-ink); border-radius: 50%; }
+.key.taken::before { border-color: transparent; background: var(--poster-ink); background-clip: border-box; opacity: 0.22; }
+.key.mine::before { background: var(--poster-ink); }
+.map-wait { padding: 0 clamp(1.5rem, 4vw, 2.75rem) 2rem; }
+.seat-fields { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; }
+.seat-fields p { display: grid; gap: 1rem; }
+@media (pointer: coarse) { .seat-scroll svg { min-width: calc(var(--dots) * 26px); } }
 
 /* Order: a ticket with a tear-off stub */
 .ingresso { --hole: 0.8rem; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 15rem); min-height: 25rem; margin-top: 1rem; filter: drop-shadow(0 1.25rem 1.5rem rgb(26 15 36 / 0.18)); }
@@ -127,6 +147,8 @@ main { padding-block: 0.75rem 5rem; }
 .ticket-state { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 3rem); background: var(--paper); mask: radial-gradient(circle var(--hole) at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
 .ticket-state h1 { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 900; margin-bottom: 0.5rem; }
 .ingresso-canhoto { display: grid; align-content: center; gap: 1rem; padding: 1.75rem 1.5rem; background: var(--paper); border-left: 3px dashed var(--page); border-radius: 0 0.75rem 0.75rem 0; mask: radial-gradient(circle var(--hole) at 0 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+.ticket-seat { display: flex; gap: 1.75rem; }
+.ticket-seat strong { display: block; font: 800 2.75rem/1 var(--display); }
 .barcode { width: 100%; height: 5rem; fill: var(--ink); }
 .barcode-void { opacity: 0.22; }
 .pedido-numero { font: 700 1.1rem var(--display); }
