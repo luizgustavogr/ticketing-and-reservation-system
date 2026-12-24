@@ -1,8 +1,19 @@
+![Tickets Manager: 3,190 tickets sold per second, and not one of them twice](docs/imagens/capa.png)
+
 # Tickets Manager
+
+[![CI](https://github.com/luizgustavogr/ticketing-and-reservation-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luizgustavogr/ticketing-and-reservation-system/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/luizgustavogr/ticketing-and-reservation-system/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/luizgustavogr/ticketing-and-reservation-system/actions/workflows/codeql.yml)
+
+**[Screens](#screens) · [How to run](#how-to-run) · [How it works](#how-it-works) · [Results](#results) · [Decisions](docs/decisoes.md)**
 
 A ticket sales system built for the worst possible moment: **thousands of people trying to buy the same tickets at the same time**.
 
 The challenge is to sell exactly what is available, without overselling, charging twice or losing orders, even when parts of the system go down in the middle of the sale.
+
+| 3,190 per second | 0 oversold | 9 times faster | 1,000+ purchases saved |
+|:---:|:---:|:---:|:---:|
+| tickets sold, on a single laptop | with 5,000 people after 500 tickets | than writing one purchase at a time | when an API was killed in the middle of the sale |
 
 ![Live panel during a load test](docs/imagens/painel.png)
 
