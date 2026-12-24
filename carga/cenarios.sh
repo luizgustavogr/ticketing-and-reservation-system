@@ -18,6 +18,15 @@ matar() { # serviço: mata à força uma cópia, sem dar tempo de encerrar direi
   docker kill "$(docker compose ps -q "$1" | head -1)" >/dev/null
 }
 
+# The sale lasts about a second, so a fixed delay would strike before or after it.
+first_order() { # returns as soon as someone buys
+  dc exec -T postgres psql -U tickets -qc "DO \$\$
+    DECLARE last int := (SELECT coalesce(max(id), 0) FROM pedidos);
+    BEGIN
+      WHILE NOT EXISTS (SELECT FROM pedidos WHERE id > last) LOOP PERFORM pg_sleep(0.01); END LOOP;
+    END \$\$"
+}
+
 normal() { vender 5000 500; }
 sobra-ingresso() { vender 300 1000; }
 clique-duplo() { vender 2500 500 2; }
@@ -43,9 +52,14 @@ worker-morto() {
 }
 
 api-morta() {
-  (sleep 6; matar api) &
+  local api
+  api=$(docker compose ps -q api | head -1)
+  (first_order; docker kill "$api" >/dev/null) &
   vender 5000 500
   wait
+  # Without cut requests, the copy died too early or too late and nothing was tested.
+  echo "  failed attempts, retried in another copy: $(dc logs --since 40s nginx 2>&1 |
+    grep -cE 'prematurely closed|reset by peer|Connection refused|timed out')"
 }
 
 api-sumida() {

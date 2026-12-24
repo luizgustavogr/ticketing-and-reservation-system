@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.modelos import Evento, Pedido, Status
+from app.stock import AVAILABLE
 
 NOMES = {
     Status.RESERVADO: "reservados",
@@ -36,7 +37,7 @@ async def ver_eventos(sessao: AsyncSession, *filtros, limite: int = 1) -> list[d
             Evento.id,
             Evento.nome,
             Evento.capacidade,
-            Evento.disponiveis,
+            AVAILABLE.label("disponiveis"),
             na_espera.label("em_espera"),
         )
         .where(*filtros)
@@ -63,7 +64,7 @@ async def ver_resumos(sessao: AsyncSession, ids: list[int]) -> dict[int, dict]:
             Evento.id.label("evento_id"),
             Evento.nome,
             Evento.capacidade,
-            Evento.disponiveis,
+            AVAILABLE.label("disponiveis"),
             *CONTAGENS,
             func.array(ultimos, type_=ARRAY(JSON)).label("ultimos"),
         )

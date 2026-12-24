@@ -5,7 +5,7 @@ import pytest
 
 from app.ao_vivo import Transmissor
 from app.banco import criar_sessao, criar_sessao_direta
-from app.compras import Esgotado, abrir_sessao, comprar
+from app.compras import Esgotado
 from app.consultas import ver_pedidos, ver_resumos
 from app.espera import (
     ForaDaEspera,
@@ -15,13 +15,11 @@ from app.espera import (
     devolver_ingressos,
     entrar_na_espera,
 )
-from app.modelos import Evento
-from tests.apoio import executar, novo_evento
+from tests.apoio import available, buy, executar, novo_evento
 
 
 async def reservar(evento_id, chave=None):
-    async with abrir_sessao("atomico") as sessao:
-        return (await comprar("atomico", sessao, evento_id, "ana", chave or str(uuid4())))[0].id
+    return await buy(evento_id, chave)
 
 
 async def esperar(evento_id, chave=None):
@@ -47,11 +45,6 @@ async def ver(*ids):
     return [(pedidos[i]["status"], pedidos[i]["posicao"]) for i in ids]
 
 
-async def livres(evento_id):
-    async with criar_sessao() as sessao:
-        return (await sessao.get(Evento, evento_id)).disponiveis
-
-
 def test_ingresso_devolvido_vai_para_o_primeiro_da_fila():
     async def cenario():
         evento = await novo_evento(1)
@@ -61,13 +54,13 @@ def test_ingresso_devolvido_vai_para_o_primeiro_da_fila():
         await devolver(evento)
         assert await ver(a, b, c) == [("reservado", None), ("em_espera", 1), ("em_espera", 2)]
         # Quem chega agora não passa na frente de quem espera.
-        assert await livres(evento) == 0
+        assert await available(evento) == 0
         with pytest.raises(Esgotado):
             await reservar(evento)
         # Mais devoluções que pessoas: o resto volta ao estoque.
         await devolver(evento, 5)
         assert await ver(b, c) == [("reservado", None)] * 2
-        assert await livres(evento) == 3
+        assert await available(evento) == 3
 
     executar(cenario)
 

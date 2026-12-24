@@ -79,6 +79,7 @@ export default function ({ eventoId }) {
 export function teardown({ eventoId }) {
   const auditar = () => http.get(`${API}/eventos/${eventoId}/auditoria`);
   console.log(`AUDITORIA ${auditar().body}`);
+  if (__ENV.WAIT_PAYMENTS === '0') return; // the benchmark measures only the purchase
 
   // Os pagamentos continuam na fila depois da venda. Espera todos terminarem.
   const inicio = Date.now();

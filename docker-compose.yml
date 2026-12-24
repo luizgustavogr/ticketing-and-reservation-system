@@ -8,7 +8,9 @@ x-app: &app
   environment:
     DATABASE_URL: postgresql+asyncpg://tickets:tickets@postgres:5432/tickets
     RABBITMQ_URL: amqp://tickets:tickets@rabbitmq:5672/
-    ESTRATEGIA: ${ESTRATEGIA:-atomico}
+    REDIS_URL: redis://redis:6379/0
+    ESTRATEGIA: ${ESTRATEGIA:-batched}
+    STOCK_SHARDS: ${STOCK_SHARDS:-16}
     RESERVA_SEGUNDOS: ${RESERVA_SEGUNDOS:-120}
     PAGAMENTO_RECUSA: ${PAGAMENTO_RECUSA:-0.1}
     PAGAMENTO_FALHA: ${PAGAMENTO_FALHA:-0.1}
@@ -46,6 +48,18 @@ services:
       interval: 60s
       timeout: 10s
       retries: 20
+
+  # Used only with ESTRATEGIA=redis: docker compose --profile redis up -d
+  # Nothing is saved to disk: if it restarts, the API fills it again from Postgres.
+  redis:
+    image: redis:8-alpine
+    profiles: ["redis"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
 
   # Roda uma vez e termina. Se cada API migrasse o banco, elas disputariam entre si.
   migracoes:
@@ -101,6 +115,7 @@ services:
       INGRESSOS: ${INGRESSOS:-500}
       CLIQUES: ${CLIQUES:-1}
       ESPERA: ${ESPERA:-0}
+      WAIT_PAYMENTS: ${WAIT_PAYMENTS:-1}
       EVENTO: ${EVENTO:-Show de teste}
       K6_WEB_DASHBOARD: "true"
       K6_WEB_DASHBOARD_HOST: 0.0.0.0

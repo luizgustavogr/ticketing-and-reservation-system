@@ -17,6 +17,7 @@ from sqlalchemy.orm import aliased
 
 from app.compras import PRAZO_DA_RESERVA, EventoNaoEncontrado, conferir_dono
 from app.modelos import Evento, Pedido, Status
+from app.stock import AVAILABLE
 
 
 class HaIngressos(Exception):
@@ -40,10 +41,10 @@ async def entrar_na_espera(
     caminho comum é um comando só, e as conferências ficam para quando ele não grava.
     """
     # FOR SHARE: muitas pessoas entram na fila ao mesmo tempo sem se bloquear, mas
-    # nenhuma entra enquanto alguém compra ou devolve um ingresso deste evento.
+    # nenhuma entra enquanto alguém devolve um ingresso deste evento.
     evento = (
         select(Evento.id)
-        .where(Evento.id == evento_id, Evento.disponiveis <= 0)
+        .where(Evento.id == evento_id, AVAILABLE <= 0)
         .with_for_update(read=True)
         .cte("evento")
     )

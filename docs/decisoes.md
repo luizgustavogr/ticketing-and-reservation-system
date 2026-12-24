@@ -32,3 +32,8 @@
 | Where metrics are served | A separate port, reachable only inside Docker | Visitors of the site cannot read them | One more port per process |
 | Collection interval | 2 seconds instead of the usual 15 | A sale lasts seconds; 15 would show two or three points | More data stored, so only 7 days are kept |
 | Repository language | English for everything new | Same as analyst-b3, and reaches more readers | Older parts remain in Portuguese |
+| Writing purchases | In groups: those that arrive while one group is being written form the next | 9 times more sales per second, measured against three alternatives | More complex code; if a group fails for lack of a database, everyone in it hears about it |
+| Group timer | None: a lone buyer is served at once | No artificial delay when it is quiet | Small groups when traffic is light, which is when it does not matter |
+| Stock split into shards | Built, measured and kept only for comparison | 22% faster, against 806% with groups | A table and a strategy that production does not use |
+| Redis in front of the database | Built, measured and off by default | No gain in either case measured: groups already answer "sold out" cheaply | Would be worth revisiting with many more API copies |
+| Who confirms a sale | Always Postgres, after saving to disk | A crash never loses a ticket someone was told they had | Confirming from memory would be faster |
