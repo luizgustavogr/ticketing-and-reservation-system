@@ -51,6 +51,9 @@ type Resumo = {
 | `POST /pedidos/{id}/desistir` | 200 `Pedido` com `desistiu`; 409 não está mais em espera; 404 pedido inexistente ou chave errada |
 | `GET /eventos/{id}/auditoria` | 200, conferência de estoque, pedidos e cobranças |
 
+Every route may answer 429 when one address asks for too much. Wait and repeat with the same key.
+Load tests should use port 8011, which has no limit.
+
 ### `Idempotency-Key`
 
 Cabeçalho obrigatório em `compras`, `espera` e `desistir`: um código aleatório (UUID) por tentativa.

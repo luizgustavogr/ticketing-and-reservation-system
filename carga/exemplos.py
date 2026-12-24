@@ -9,7 +9,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-API = "http://127.0.0.1:8010/api"  # "localhost" perde 2 s por conexão no Windows
+API = "http://127.0.0.1:8011/api"  # "localhost" perde 2 s por conexão no Windows
 # nome, ingressos, quantos compram, quantos entram na lista de espera
 EVENTOS = [
     ("Mostra de curtas universitários", 60, 12, 0),

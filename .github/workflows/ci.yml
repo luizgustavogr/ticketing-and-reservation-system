@@ -81,6 +81,8 @@ jobs:
           for esperado in '"consistente":true' '"confirmados":100,' '"vendidos_a_mais":0' '"cobrados_sem_ingresso":0'; do
             echo "$resultado" | grep -qF "$esperado" || { echo "::error::faltou $esperado"; exit 1; }
           done
+      - name: Attacks are refused
+        run: python3 carga/security.py
       - name: Logs do sistema
         if: failure()
         run: docker compose logs --no-color --tail 100

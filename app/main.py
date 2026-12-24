@@ -4,8 +4,9 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, Path, Query, Response
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.exc import TimeoutError as SemConexaoLivre
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,22 +60,39 @@ async def ciclo_de_vida(_: FastAPI):
 
 
 # O Nginx publica a API em /api e retira esse prefixo antes de repassar.
-app = FastAPI(title="Tickets Manager", root_path="/api", lifespan=ciclo_de_vida)
+# Without redirect_slashes=False, "/eventos/" would redirect to whatever Host was sent.
+app = FastAPI(
+    title="Tickets Manager", root_path="/api", lifespan=ciclo_de_vida, redirect_slashes=False
+)
 app.add_middleware(RequestMetrics)
 
 Sessao = Annotated[AsyncSession, Depends(obter_sessao)]
 SessaoDasTelas = Annotated[AsyncSession, Depends(obter_sessao_das_telas)]
-Chave = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=100)]
+Chave = Annotated[
+    str, Header(alias="Idempotency-Key", min_length=1, max_length=100, pattern=r"^[\x20-\x7e]+$")
+]
 Id = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
+def _storable(text: str) -> str:
+    """Refuses what Postgres cannot store, which would otherwise be an error 500."""
+    if "\0" in text or any("\ud800" <= char <= "\udfff" for char in text):
+        raise ValueError("invalid character")
+    return text
+
+
+def _name(max_length: int):
+    limits = StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+    return Annotated[str, limits, AfterValidator(_storable)]
+
+
 class NovoEvento(BaseModel):
-    nome: str = Field(min_length=1, max_length=200)
+    nome: _name(200)
     capacidade: int = Field(gt=0, le=1_000_000)
 
 
 class Comprador(BaseModel):
-    comprador: str = Field(min_length=1, max_length=100)
+    comprador: _name(100)
 
 
 ERROS = {
@@ -100,6 +118,14 @@ def _tratar(status: int, mensagem: str):
 
 for erro, (status, mensagem) in ERROS.items():
     app.add_exception_handler(erro, _tratar(status, mensagem))
+
+
+@app.exception_handler(RequestValidationError)
+async def explain_invalid_request(_, error: RequestValidationError):
+    # The standard answer repeats what was sent, and fails when that cannot be written
+    # as JSON, such as an infinite number.
+    detail = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in error.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 def ver(pedido: Pedido, posicao: int | None = None) -> dict:
