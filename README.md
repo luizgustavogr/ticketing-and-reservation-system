@@ -69,7 +69,7 @@ O pagamento é **simulado**: demora um pouco, recusa 10% e falha temporariamente
 | Endereço | O que é |
 |---|---|
 | http://localhost:8010 | Site |
-| http://localhost:8010/ao-vivo | Painel ao vivo do evento mais novo |
+| http://localhost:8010/live | Painel ao vivo do evento mais novo |
 | http://localhost:8010/api/docs | Documentação interativa da API |
 | http://localhost:15672 | Painel do RabbitMQ (usuário e senha `tickets`, só para uso local) |
 

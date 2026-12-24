@@ -13,7 +13,7 @@ export function MyTickets() {
   const [ids] = useState(() => myOrders().slice(0, LIMIT))
   const [tickets, setTickets] = useState<Ticket[] | null>(ids.length ? null : [])
   const [failed, setFailed] = useState(false)
-  useTitulo('Meus ingressos')
+  useTitulo('My tickets')
 
   useRepetir(
     async (signal) => {
@@ -36,17 +36,17 @@ export function MyTickets() {
 
   return (
     <section>
-      <h1>Meus ingressos</h1>
-      <p className="nota">Os pedidos feitos nesta aba do navegador. Ainda não há login.</p>
+      <h1>My tickets</h1>
+      <p className="nota">Orders made in this browser tab. There is no login yet.</p>
       <p role="status" className={failed ? 'aviso' : 'so-leitor'}>
-        {failed && 'Não foi possível buscar seus pedidos. Uma nova tentativa será feita em segundos.'}
+        {failed && 'Could not load your orders. Trying again in a few seconds.'}
       </p>
-      {tickets === null && !failed && <p className="vazio">Buscando seus pedidos…</p>}
+      {tickets === null && !failed && <p className="vazio">Loading your orders…</p>}
       {tickets?.length === 0 && (
         <div className="aviso-pagina">
-          <p>Você ainda não pediu nenhum ingresso aqui.</p>
+          <p>You have not ordered any tickets here yet.</p>
           <Link className="botao" to="/">
-            Ver eventos
+            See events
           </Link>
         </div>
       )}
@@ -59,10 +59,10 @@ export function MyTickets() {
               </div>
               <div>
                 <h2>
-                  <Link to={`/pedidos/${order.pedido_id}`}>{name}</Link>
+                  <Link to={`/orders/${order.pedido_id}`}>{name}</Link>
                 </h2>
                 <p>
-                  Pedido {order.pedido_id}:{' '}
+                  Order {order.pedido_id}:{' '}
                   <span className={`marca-status ${order.status}`}>{NOME_DO_STATUS[order.status]}</span>
                 </p>
               </div>

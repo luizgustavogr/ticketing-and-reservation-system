@@ -18,33 +18,33 @@ function PainelDoMaisNovo() {
     false,
   )
   return id === null ? (
-    <p className="vazio">Aguardando o primeiro evento…</p>
+    <p className="vazio">Waiting for the first event…</p>
   ) : (
     <Painel key={id} id={id} seguindo />
   )
 }
 
 export function TelaPainel({ id }: { id: number | null }) {
-  useTitulo('Painel ao vivo')
+  useTitulo('Live panel')
   return id === null ? <PainelDoMaisNovo /> : <Painel id={id} />
 }
 
 function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
   const { dados: r, conexao } = useAoVivo<Resumo>(`/api/eventos/${id}/ao-vivo`, 'resumo')
   const contadores = r && [
-    { nome: 'Na lista de espera', valor: r.em_espera },
-    { nome: 'Pagamentos recusados', valor: r.recusados },
-    { nome: 'Reservas expiradas', valor: r.expirados },
-    { nome: 'Desistências', valor: r.desistencias },
+    { nome: 'On the waitlist', valor: r.em_espera },
+    { nome: 'Declined payments', valor: r.recusados },
+    { nome: 'Expired reservations', valor: r.expirados },
+    { nome: 'Left the waitlist', valor: r.desistencias },
   ]
   return (
     <section className="painel">
       <header className="painel-topo">
         <div>
-          <h1>{r?.nome ?? `Evento ${id}`}</h1>
+          <h1>{r?.nome ?? `Event ${id}`}</h1>
           <p>
-            Evento {id}
-            {seguindo ? ', o mais novo' : ''}
+            Event {id}
+            {seguindo ? ', the newest' : ''}
           </p>
         </div>
         <SinalDaConexao conexao={conexao} />
@@ -53,8 +53,8 @@ function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
       <div className="letreiro">
         <strong>{r ? numero(r.disponiveis) : '–'}</strong>
         <span>
-          {r?.disponiveis === 0 ? 'Esgotado. Total' : 'disponíveis'}
-          {r && ` de ${numero(r.capacidade)}`}
+          {r?.disponiveis === 0 ? 'Sold out. Total' : 'available'}
+          {r && ` of ${numero(r.capacidade)}`}
         </span>
       </div>
 
@@ -73,23 +73,23 @@ function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
           </dl>
         )}
         <div className="ultimos">
-          <h2>Últimos pedidos</h2>
+          <h2>Latest orders</h2>
           {r?.ultimos.length ? (
             <ol>
               {r.ultimos.map((p) => (
                 <li key={p.pedido_id}>
-                  <span>Pedido {p.pedido_id}</span>
+                  <span>Order {p.pedido_id}</span>
                   <span className={`marca-status ${p.status}`}>{NOME_DO_STATUS[p.status]}</span>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="vazio">Nenhum pedido ainda.</p>
+            <p className="vazio">No orders yet.</p>
           )}
         </div>
       </div>
-      <Link className="botao" to={`/eventos/${id}`}>
-        Comprar neste evento
+      <Link className="botao" to={`/events/${id}`}>
+        Buy a ticket for this event
       </Link>
     </section>
   )

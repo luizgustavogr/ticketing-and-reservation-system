@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom'
 import type { Conexao } from './ganchos'
 
-const formato = new Intl.NumberFormat('pt-BR')
+const formato = new Intl.NumberFormat('en-US')
 export const numero = (valor: number) => formato.format(valor)
 
 export function SinalDaConexao({ conexao }: { conexao: Conexao }) {
   const texto = {
-    conectando: 'Conectando…',
-    aberta: 'Ao vivo',
-    reconectando: 'Sem conexão. Reconectando…',
-    encerrada: 'Atualização encerrada',
+    conectando: 'Connecting…',
+    aberta: 'Live',
+    reconectando: 'Connection lost. Reconnecting…',
+    encerrada: 'Updates ended',
   }[conexao]
   return (
     <p className={`conexao conexao-${conexao}`} role="status">
@@ -33,7 +33,7 @@ export function AvisoDePagina({ titulo, texto }: { titulo: string; texto: string
       <h1>{titulo}</h1>
       <p>{texto}</p>
       <Link className="botao" to="/">
-        Ver eventos
+        See events
       </Link>
     </section>
   )

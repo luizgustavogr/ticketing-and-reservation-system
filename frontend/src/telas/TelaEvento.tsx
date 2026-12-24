@@ -22,7 +22,7 @@ export function TelaEvento({ id }: { id: number }) {
     () => (incerta && tentativaPendente(incerta, id)?.comprador) || ler('comprador') || '',
   )
   const [aviso, setAviso] = useState<string | null>(
-    incerta && 'Sua última tentativa ficou sem resposta.',
+    incerta && 'Your last try got no answer.',
   )
   const [respostaDaApi, setRespostaDaApi] = useState<Acao | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -41,10 +41,10 @@ export function TelaEvento({ id }: { id: number }) {
   const disponiveis = atual?.disponiveis
   // A resposta da API vale mais que o número na tela, até o número mudar.
   useEffect(() => setRespostaDaApi(null), [disponiveis])
-  useTitulo(atual?.nome ?? `Evento ${id}`)
+  useTitulo(atual?.nome ?? `Event ${id}`)
 
   if (naoExiste) {
-    return <AvisoDePagina titulo="Evento não encontrado" texto="Ele pode ter sido removido." />
+    return <AvisoDePagina titulo="Event not found" texto="It may have been removed." />
   }
 
   const acao: Acao = incerta ?? respostaDaApi ?? (disponiveis === 0 ? 'espera' : 'compras')
@@ -62,32 +62,32 @@ export function TelaEvento({ id }: { id: number }) {
     setIncerta(resultado.tipo === 'incerto' ? acao : null)
     switch (resultado.tipo) {
       case 'pedido':
-        return navegar(`/pedidos/${resultado.pedido.pedido_id}`)
+        return navegar(`/orders/${resultado.pedido.pedido_id}`)
       case 'esgotado':
         setRespostaDaApi('espera')
-        return setAviso('Os ingressos acabaram antes do seu pedido. Você não foi cobrado.')
+        return setAviso('Tickets sold out before your order. You were not charged.')
       case 'ha-ingressos':
         setRespostaDaApi('compras')
-        return setAviso('Um ingresso acabou de voltar. Você já pode comprar.')
+        return setAviso('A ticket has just come back. You can buy it now.')
       default:
         return setAviso(resultado.mensagem)
     }
   }
 
   const rotulo = enviando
-    ? 'Enviando…'
+    ? 'Sending…'
     : incerta
-      ? 'Tentar de novo'
+      ? 'Try again'
       : acao === 'compras'
-        ? 'Comprar ingresso'
-        : 'Entrar na lista de espera'
+        ? 'Buy ticket'
+        : 'Join the waitlist'
 
   return (
     <article className="event" style={posterColors(atual?.nome ?? '')}>
       <div className="event-poster">
-        <h1>{atual?.nome ?? 'Carregando…'}</h1>
+        <h1>{atual?.nome ?? 'Loading…'}</h1>
         {atual && <PosterArt name={atual.nome} />}
-        {esgotado && <span className="strip">Esgotado</span>}
+        {esgotado && <span className="strip">Sold out</span>}
       </div>
 
       <form className="event-buy" onSubmit={enviar}>
@@ -95,20 +95,20 @@ export function TelaEvento({ id }: { id: number }) {
         <p className="estoque">
           <strong>{disponiveis === undefined ? '–' : numero(disponiveis)}</strong>
           <span>
-            {disponiveis === 1 ? 'ingresso disponível' : 'ingressos disponíveis'}
-            {atual && ` de ${numero(atual.capacidade)}`}
+            {disponiveis === 1 ? 'ticket available' : 'tickets available'}
+            {atual && ` of ${numero(atual.capacidade)}`}
           </span>
         </p>
         {atual && <Meter capacity={atual.capacidade} available={atual.disponiveis} />}
-        <h2>{acao === 'compras' ? 'Seu ingresso' : 'Lista de espera'}</h2>
+        <h2>{acao === 'compras' ? 'Your ticket' : 'Waitlist'}</h2>
         {acao === 'espera' && (
           <p>
-            {!!atual?.em_espera && `${numero(atual.em_espera)} na sua frente agora. `}
-            Se um ingresso voltar e for a sua vez, ele é reservado e o pagamento (simulado) é feito
-            automaticamente. Você pode desistir enquanto espera.
+            {!!atual?.em_espera && `${numero(atual.em_espera)} ahead of you right now. `}
+            If a ticket comes back and it is your turn, it is reserved and the (simulated) payment
+            is made automatically. You can leave while you wait.
           </p>
         )}
-        <label htmlFor="comprador">Nome do comprador</label>
+        <label htmlFor="comprador">Buyer name</label>
         <input
           id="comprador"
           value={comprador}
@@ -123,8 +123,8 @@ export function TelaEvento({ id }: { id: number }) {
         </p>
         {incerta && !enviando && (
           <p className="nota">
-            Repetir é seguro: se o primeiro pedido funcionou, você recebe o mesmo ingresso. Trocar o
-            nome começa outro pedido.
+            Trying again is safe: if the first order worked, you get the same ticket. Changing the
+            name starts another order.
           </p>
         )}
         <button className="botao" disabled={enviando || !atual}>
@@ -132,12 +132,12 @@ export function TelaEvento({ id }: { id: number }) {
         </button>
         {acao === 'compras' && (
           <p className="nota">
-            O ingresso fica reservado para você enquanto o pagamento (simulado) é feito. Nenhum dado
-            de cartão é pedido.
+            The ticket stays reserved for you during the (simulated) payment. You are never asked
+            for card details.
           </p>
         )}
-        <Link className="ligacao" to={`/ao-vivo/${id}`}>
-          Ver a venda ao vivo
+        <Link className="ligacao" to={`/live/${id}`}>
+          Watch the sale live
         </Link>
       </form>
     </article>

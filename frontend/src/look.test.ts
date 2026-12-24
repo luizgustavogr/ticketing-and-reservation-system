@@ -19,8 +19,9 @@ test('poster text is readable in every palette', () => {
 })
 
 test('the same event always gets the same poster', () => {
-  expect(lookOf('Orquestra na praça')).toEqual(lookOf(' orquestra na praça '))
-  expect(lookOf('Final do campeonato').motif).toBe('pitch')
+  expect(lookOf('Orchestra in the square')).toEqual(lookOf(' orchestra in the square '))
+  expect(lookOf('Championship final').motif).toBe('pitch')
+  expect(lookOf('Festa de verão').motif).toBe('sun')
   expect(lookOf('')).toBeDefined()
 })
 

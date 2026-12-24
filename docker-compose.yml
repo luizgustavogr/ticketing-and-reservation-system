@@ -119,7 +119,7 @@ services:
       CLIQUES: ${CLIQUES:-1}
       ESPERA: ${ESPERA:-0}
       WAIT_PAYMENTS: ${WAIT_PAYMENTS:-1}
-      EVENTO: ${EVENTO:-Show de teste}
+      EVENTO: ${EVENTO:-Load test show}
       K6_WEB_DASHBOARD: "true"
       K6_WEB_DASHBOARD_HOST: 0.0.0.0
       K6_WEB_DASHBOARD_PERIOD: 1s
