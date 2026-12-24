@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { perSecond, WINDOW } from './pace'
 import { lookOf, PALETTES } from './look'
-import { arrange, HALL, occupancy, rowsOf, seatCount, seatName, seatRadius } from './seats'
+import { shapeOf } from './venues'
+import { arrange, blockLayout, HALL, occupancy, rowsOf, seatCount, seatName, seatRadius } from './seats'
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -58,12 +59,52 @@ test('every seat has its own name, and dots never touch', () => {
     const names = Array.from({ length: capacity }, (_, i) => seatName(i + 1, capacity))
     expect(new Set(names).size).toBe(capacity)
     expect(names.every((name) => /^[A-Z][1-9]\d*$/.test(name))).toBe(true)
-    expect(rowsOf(capacity).flat()).toHaveLength(capacity)
+    expect(rowsOf(arrange(capacity)).flat()).toHaveLength(capacity)
     const [seats, radius] = [arrange(capacity), seatRadius(capacity)]
     for (const [i, a] of seats.entries()) {
       for (const b of seats.slice(i + 1)) {
         expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * radius)
       }
     }
+  }
+})
+
+test('every section sold by the API has a place on the map', () => {
+  // The same codes as app/venues.py.
+  const stadium = Array.from({ length: 12 }, (_, i) => [`${101 + i}`, `${201 + i}`]).flat()
+  const places = {
+    sports: stadium,
+    music: ['front-floor', 'floor', 'box-left', 'box-right', 'box-center'],
+    talk: ['front', 'middle', 'back'],
+  }
+  for (const [category, codes] of Object.entries(places)) {
+    const shapes = codes.map((code) => shapeOf(category as keyof typeof places, code)!)
+    expect(shapes.every((s) => s && !s.path.includes('NaN'))).toBe(true)
+    expect(new Set(shapes.map((s) => s.path)).size).toBe(codes.length)
+    for (const { label } of shapes) {
+      expect(label[0] > 0 && label[0] < 1000 && label[1] > 0 && label[1] < 720).toBe(true)
+    }
+  }
+  expect(shapeOf('online', 'online')).toBeUndefined()
+})
+
+test('the seats of a section never touch, and have the names the ticket shows', () => {
+  for (const [capacity, perRow] of [
+    [120, 15],
+    [180, 18],
+    [48, 8],
+    [72, 12],
+    [140, 20],
+  ] as const) {
+    const { seats, radius, width, height } = blockLayout(capacity, perRow, 'field')
+    let touching = 0
+    seats.forEach((a, i) => {
+      expect(a.x - radius > 0 && a.x + radius < width && a.y + radius < height).toBe(true)
+      for (const b of seats.slice(i + 1)) {
+        if (Math.hypot(a.x - b.x, a.y - b.y) <= 2 * radius) touching++
+      }
+    })
+    expect(touching).toBe(0)
+    expect(seatName(perRow + 2, capacity, perRow)).toBe('B2')
   }
 })

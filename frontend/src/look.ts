@@ -1,8 +1,10 @@
+import type { Category } from './tipos'
+
 /**
  * Every event gets its own poster, drawn from its name. The same name always gives the
  * same poster, so it works as the visual identity of the event across the whole site.
  */
-export type Motif = 'waves' | 'spotlight' | 'pitch' | 'sun' | 'reel' | 'tiles'
+export type Motif = 'waves' | 'spotlight' | 'pitch' | 'sun' | 'reel' | 'tiles' | 'screen'
 export type Palette = { ground: string; ink: string; shape: string; accent: string }
 export type Look = { motif: Motif; palette: Palette; seed: number }
 
@@ -27,6 +29,13 @@ const HINTS: [RegExp, Motif][] = [
 ]
 const MOTIFS: Motif[] = ['waves', 'spotlight', 'pitch', 'sun', 'reel', 'tiles']
 
+const BY_CATEGORY: Record<Category, Motif> = {
+  talk: 'spotlight',
+  sports: 'pitch',
+  music: 'waves',
+  online: 'screen',
+}
+
 /** FNV-1a: small, and spreads similar names well. */
 export function hash(text: string): number {
   let value = 0x811c9dc5
@@ -34,11 +43,13 @@ export function hash(text: string): number {
   return value >>> 0
 }
 
-export function lookOf(name: string): Look {
+export function lookOf(name: string, category?: Category | null): Look {
   const seed = hash(name.trim().toLowerCase())
   return {
     seed,
     palette: PALETTES[seed % PALETTES.length]!,
-    motif: HINTS.find(([words]) => words.test(name))?.[1] ?? MOTIFS[(seed >>> 8) % MOTIFS.length]!,
+    motif:
+      (category && BY_CATEGORY[category]) ??
+      HINTS.find(([words]) => words.test(name))?.[1] ?? MOTIFS[(seed >>> 8) % MOTIFS.length]!,
   }
 }

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buscarEvento, buscarPedido, desistir, ErroDaApi } from '../api'
-import { AvisoDePagina, numero, SinalDaConexao } from '../componentes'
+import { AvisoDePagina, numero, price, SinalDaConexao } from '../componentes'
 import { formatarTempo, segundosRestantes } from '../contagem'
 import { Barcode, Line } from '../Ticket'
 import { useAgora, useAoVivo, useTitulo } from '../ganchos'
 import { PosterArt, posterColors } from '../Poster'
-import { rowLetter, arrange } from '../seats'
+import { rowLetter, seatPlace } from '../seats'
 import { chaveDoPedido } from '../tentativas'
 import { ehFinal, holdsTicket, NOME_DO_STATUS, type Evento, type Pedido, type Status } from '../tipos'
 
@@ -60,9 +60,10 @@ export function TelaPedido({ id }: { id: number }) {
   }, [eventId])
 
   const eventName = event?.nome ?? ''
+  const section = event?.sections?.find((s) => s.id === pedido?.section_id)
   const seat =
     event && pedido?.seat && holdsTicket(pedido.status)
-      ? arrange(event.capacidade)[pedido.seat - 1]
+      ? seatPlace(pedido.seat, event.capacidade, section?.per_row)
       : undefined
   const agora = useAgora(status === 'reservado')
   const titulo = status ? NOME_DO_STATUS[status] : 'Loading…'
@@ -101,7 +102,7 @@ export function TelaPedido({ id }: { id: number }) {
     >
       <div className="ingresso-corpo">
         <p className="ticket-event">{eventName || `Order ${id}`}</p>
-        {eventName && <PosterArt name={eventName} />}
+        {eventName && <PosterArt name={eventName} category={event?.category} />}
       </div>
       <div className="ticket-state">
         <div role="status">
@@ -124,6 +125,11 @@ export function TelaPedido({ id }: { id: number }) {
         {status && !ehFinal(status) && <SinalDaConexao conexao={conexao} />}
       </div>
       <div className="ingresso-canhoto">
+        {section && (
+          <p className="ticket-section">
+            <strong>{section.name}</strong> {price(section.price_cents)}
+          </p>
+        )}
         {seat && (
           <p className="ticket-seat">
             <span>

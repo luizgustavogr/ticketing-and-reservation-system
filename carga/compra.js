@@ -12,6 +12,9 @@ const ESPERA = __ENV.ESPERA === '1'; // quem fica de fora entra na lista de espe
 
 // Numbered seats: each buyer tries random seats until getting one or hearing "sold out".
 const SEATED = __ENV.SEATED === '1';
+// An event with sections (talk, sports, music or online). Each buyer goes for a random
+// one, larger sections more often, and INGRESSOS is ignored: the place has its own size.
+const CATEGORY = __ENV.CATEGORY || '';
 
 const confirmadas = new Counter('compras_confirmadas');
 const repetidas = new Counter('compras_repetidas');
@@ -42,23 +45,32 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 export function setup() {
   const r = http.post(
     `${API}/eventos`,
-    JSON.stringify({ nome: __ENV.EVENTO, capacidade: INGRESSOS, seated: SEATED }),
+    JSON.stringify(
+      CATEGORY
+        ? { nome: __ENV.EVENTO, category: CATEGORY, price_cents: 5000 }
+        : { nome: __ENV.EVENTO, capacidade: INGRESSOS, seated: SEATED },
+    ),
     json,
   );
   if (r.status !== 201) throw new Error(`Falha ao criar evento: ${r.status} ${r.body}`);
   sleep(3); // o evento é anunciado antes de as vendas abrirem: dá tempo de o painel achá-lo
-  return { eventoId: r.json('id') };
+  return { eventoId: r.json('id'), sections: r.json('sections') };
 }
 
-function chooseSeats(eventoId) {
+function randomSection(sections) {
+  let place = Math.random() * sections.reduce((sum, s) => sum + (s.capacity || 1), 0);
+  return sections.find((s) => (place -= s.capacity || 1) < 0) || sections[0];
+}
+
+function chooseSeats(eventoId, capacity, section) {
   const tried = new Set();
-  while (tried.size < INGRESSOS) {
-    let seat = 1 + Math.floor(Math.random() * INGRESSOS);
-    while (tried.has(seat)) seat = (seat % INGRESSOS) + 1;
+  while (tried.size < capacity) {
+    let seat = 1 + Math.floor(Math.random() * capacity);
+    while (tried.has(seat)) seat = (seat % capacity) + 1;
     tried.add(seat);
     const r = http.post(
       `${API}/eventos/${eventoId}/compras`,
-      JSON.stringify({ comprador: `comprador-${__VU}`, seat }),
+      JSON.stringify({ comprador: `comprador-${__VU}`, seat, section_id: section }),
       { headers: { ...json.headers, 'Idempotency-Key': `${eventoId}-${__VU}-${seat}` } },
     );
     if (r.status === 201) {
@@ -71,9 +83,14 @@ function chooseSeats(eventoId) {
   }
 }
 
-export default function ({ eventoId }) {
-  if (SEATED) return chooseSeats(eventoId);
-  const dados = JSON.stringify({ comprador: `comprador-${__VU}` });
+export default function ({ eventoId, sections }) {
+  const section = CATEGORY ? randomSection(sections) : null;
+  if (section && section.per_row) return chooseSeats(eventoId, section.capacity, section.id);
+  if (SEATED && !CATEGORY) return chooseSeats(eventoId, INGRESSOS);
+  const dados = JSON.stringify({
+    comprador: `comprador-${__VU}`,
+    section_id: section ? section.id : undefined,
+  });
   const comChave = (chave) => ({ headers: { ...json.headers, 'Idempotency-Key': chave } });
   const chave = `evento-${eventoId}-comprador-${__VU}`;
 

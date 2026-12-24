@@ -26,6 +26,12 @@ def test_invalid_buyer_is_refused(path, buyer):
         '{"nome":"a","capacidade":1e400}',
         '{"nome":"a","capacidade":0}',
         '{"nome":"a","capacidade":601,"seated":true}',
+        '{"nome":"a"}',
+        '{"nome":"a","capacidade":5,"price_cents":100}',
+        '{"nome":"a","category":"music"}',
+        '{"nome":"a","category":"music","price_cents":0}',
+        '{"nome":"a","category":"music","price_cents":100,"capacidade":5}',
+        '{"nome":"a","category":"circus","price_cents":100}',
         "[" * 5000,
     ],
 )
@@ -57,3 +63,10 @@ def test_other_sites_cannot_post_on_behalf_of_a_visitor():
     body = '{"nome":"csrf","capacidade":1}'
     answer = client.post("/eventos", content=body, headers={"Content-Type": "text/plain"})
     assert answer.status_code == 422
+
+
+def test_unknown_category_and_section_are_refused():
+    assert client.get("/eventos?category=circus").status_code == 422
+    body = {"comprador": "ana", "section_id": 0}
+    for path in ("compras", "espera"):
+        assert client.post(f"/eventos/1/{path}", json=body, headers=KEY).status_code == 422

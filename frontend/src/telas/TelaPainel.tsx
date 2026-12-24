@@ -51,10 +51,14 @@ function Painel({ id, seguindo = false }: { id: number; seguindo?: boolean }) {
       </header>
 
       <div className="letreiro">
-        <strong>{r ? numero(r.disponiveis) : '–'}</strong>
+        <strong>{r ? numero(r.disponiveis ?? r.confirmados + r.reservados) : '–'}</strong>
         <span>
-          {r?.disponiveis === 0 ? 'Sold out. Total' : 'available'}
-          {r && ` of ${numero(r.capacidade)}`}
+          {r?.disponiveis === null
+            ? 'people joining online'
+            : r?.disponiveis === 0
+              ? 'Sold out. Total'
+              : 'available'}
+          {r && r.capacidade !== null && ` of ${numero(r.capacidade)}`}
         </span>
       </div>
 

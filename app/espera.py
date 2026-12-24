@@ -1,5 +1,8 @@
 """Lista de espera.
 
+Events with sections have one waitlist per section, and everything below applies to each
+of them on its own.
+
 A regra: se há alguém esperando, não existe ingresso livre. Um ingresso devolvido
 vai direto para o primeiro da fila, sem passar pelo estoque.
 
@@ -10,14 +13,26 @@ o último ingresso volta ao estoque, e ficaria esperando com ingresso sobrando.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Row, func, insert, literal, select, text, update
+from sqlalchemy import (
+    Integer,
+    Row,
+    and_,
+    cast,
+    func,
+    insert,
+    literal,
+    null,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.compras import PRAZO_DA_RESERVA, EventoNaoEncontrado, conferir_dono
-from app.modelos import Evento, Pedido, Status
-from app.seats import best_free
+from app.modelos import Evento, Pedido, Section, Status
+from app.seats import SectionInvalid, SectionRequired, best_free
 from app.stock import AVAILABLE
 
 _PROMOTE = text(
@@ -43,7 +58,11 @@ class ForaDaEspera(Exception):
 
 
 async def entrar_na_espera(
-    sessao: AsyncSession, evento_id: int, comprador: str, chave: str
+    sessao: AsyncSession,
+    evento_id: int,
+    comprador: str,
+    chave: str,
+    section_id: int | None = None,
 ) -> tuple[Pedido, int | None]:
     """Usa a sessão direta. Devolve o pedido e, se ele for novo, a posição na fila.
 
@@ -52,16 +71,23 @@ async def entrar_na_espera(
     """
     # FOR SHARE: muitas pessoas entram na fila ao mesmo tempo sem se bloquear, mas
     # nenhuma entra enquanto alguém devolve um ingresso deste evento.
-    evento = (
-        select(Evento.id)
-        .where(Evento.id == evento_id, AVAILABLE <= 0)
-        .with_for_update(read=True)
-        .cte("evento")
-    )
+    if section_id is None:
+        sold_out = select(Evento.id, null().label("section_id")).where(
+            Evento.id == evento_id, Evento.category.is_(None), AVAILABLE <= 0
+        )
+    else:
+        sold_out = select(Section.event_id.label("id"), Section.id.label("section_id")).where(
+            Section.id == section_id, Section.event_id == evento_id, Section.available <= 0
+        )
+    evento = sold_out.with_for_update(read=True).cte("evento")
     outro = aliased(Pedido)
     na_frente = (
         select(func.count())
-        .where(outro.evento_id == evento_id, outro.status == Status.EM_ESPERA)
+        .where(
+            outro.evento_id == evento_id,
+            outro.section_id.is_not_distinct_from(section_id),
+            outro.status == Status.EM_ESPERA,
+        )
         .scalar_subquery()
     )
     try:
@@ -69,9 +95,10 @@ async def entrar_na_espera(
             await sessao.execute(
                 insert(Pedido)
                 .from_select(
-                    ["evento_id", "comprador", "chave_idempotencia", "status"],
+                    ["evento_id", "section_id", "comprador", "chave_idempotencia", "status"],
                     select(
                         evento.c.id,
+                        cast(evento.c.section_id, Integer),
                         literal(comprador),
                         literal(chave),
                         literal(Status.EM_ESPERA.value),
@@ -88,37 +115,54 @@ async def entrar_na_espera(
 
     atual = (
         await sessao.execute(
-            select(Evento.id, Pedido)
+            select(Evento.id, Evento.category, Section.id.label("section_id"), Pedido)
+            .select_from(Evento)
             .outerjoin(Pedido, Pedido.chave_idempotencia == chave)
+            .outerjoin(Section, and_(Section.id == section_id, Section.event_id == Evento.id))
             .where(Evento.id == evento_id)
         )
     ).one_or_none()
     if atual is None:
         raise EventoNaoEncontrado
-    if atual.Pedido is None:
-        raise HaIngressos
-    return conferir_dono(atual.Pedido, evento_id, comprador), None
+    if atual.Pedido is not None:
+        return conferir_dono(atual.Pedido, evento_id, comprador, section_id), None
+    if section_id is None and atual.category:
+        raise SectionRequired
+    if atual.section_id != section_id:
+        raise SectionInvalid
+    raise HaIngressos
 
 
-async def _travar_evento(sessao: AsyncSession, evento_id: int) -> Row:
-    linha = await sessao.execute(
-        select(Evento.seated, Evento.capacidade)
-        .where(Evento.id == evento_id)
-        .with_for_update(key_share=True)
-    )
-    return linha.one()
+async def _lock_stock(sessao: AsyncSession, evento_id: int, section_id: int | None) -> Row:
+    if section_id is None:
+        query = select(Evento.seated, Evento.capacidade.label("capacity")).where(
+            Evento.id == evento_id
+        )
+    else:
+        query = select(Section.per_row.is_not(None).label("seated"), Section.capacity).where(
+            Section.id == section_id
+        )
+    return (await sessao.execute(query.with_for_update(key_share=True))).one()
 
 
-async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: int) -> None:
+async def devolver_ingressos(
+    sessao: AsyncSession, evento_id: int, quantidade: int, section_id: int | None = None
+) -> None:
     """Passa os ingressos para a fila, e só o que sobrar volta ao estoque.
 
     Não faz commit: precisa valer junto com a mudança do pedido que devolveu.
     """
-    evento = await _travar_evento(sessao, evento_id)
+    stock = await _lock_stock(sessao, evento_id, section_id)
+    if stock.capacity is None:  # no limit: nobody waits, and there is no stock to refill
+        return
     proximos = (
         await sessao.scalars(
             select(Pedido.id)
-            .where(Pedido.evento_id == evento_id, Pedido.status == Status.EM_ESPERA)
+            .where(
+                Pedido.evento_id == evento_id,
+                Pedido.section_id.is_not_distinct_from(section_id),
+                Pedido.status == Status.EM_ESPERA,
+            )
             .order_by(Pedido.id)
             .limit(quantidade)
         )
@@ -127,8 +171,8 @@ async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: i
         # publicado_em continua vazio, então as rotinas enviam o pedido ao pagamento
         # do mesmo jeito que uma compra comum.
         seats = [None] * len(proximos)
-        if evento.seated:  # the first in line gets the one closest to the stage
-            seats = await best_free(sessao, evento_id, evento.capacidade, len(proximos))
+        if stock.seated:  # the first in line gets the one closest to the stage
+            seats = await best_free(sessao, evento_id, section_id, stock.capacity, len(proximos))
         await sessao.execute(
             _PROMOTE,
             {
@@ -138,22 +182,28 @@ async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: i
             },
         )
     if sobra := quantidade - len(proximos):
-        await sessao.execute(
-            update(Evento)
-            .where(Evento.id == evento_id)
-            .values(disponiveis=Evento.disponiveis + sobra)
-        )
+        if section_id is None:
+            refill = update(Evento).where(Evento.id == evento_id)
+            refill = refill.values(disponiveis=Evento.disponiveis + sobra)
+        else:
+            refill = update(Section).where(Section.id == section_id)
+            refill = refill.values(available=Section.available + sobra)
+        await sessao.execute(refill)
 
 
 async def desistir(sessao: AsyncSession, pedido_id: int, chave: str) -> None:
     """A chave prova que o pedido é de quem está pedindo. Repetir não tem efeito."""
-    evento_id = await sessao.scalar(
-        select(Pedido.evento_id).where(Pedido.id == pedido_id, Pedido.chave_idempotencia == chave)
-    )
-    if evento_id is None:
+    place = (
+        await sessao.execute(
+            select(Pedido.evento_id, Pedido.section_id).where(
+                Pedido.id == pedido_id, Pedido.chave_idempotencia == chave
+            )
+        )
+    ).one_or_none()
+    if place is None:
         raise PedidoNaoEncontrado
     # Mesma trava da devolução: não dá para sair da fila e ganhar o ingresso juntos.
-    await _travar_evento(sessao, evento_id)
+    await _lock_stock(sessao, place.evento_id, place.section_id)
     status = await sessao.scalar(select(Pedido.status).where(Pedido.id == pedido_id))
     if status == Status.DESISTIU:
         return

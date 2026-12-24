@@ -60,6 +60,8 @@ export function useRepetir(
   tarefa: (signal: AbortSignal) => Promise<void>,
   intervalo: number,
   pausarOculta: boolean,
+  /** Runs again right away when this changes. */
+  motivo?: unknown,
 ) {
   const atual = useRef(tarefa)
   atual.current = tarefa
@@ -85,7 +87,7 @@ export function useRepetir(
       clearTimeout(espera)
       document.removeEventListener('visibilitychange', aoMudarVisibilidade)
     }
-  }, [intervalo, pausarOculta])
+  }, [intervalo, pausarOculta, motivo])
 }
 
 export function useAgora(ativo: boolean): number {

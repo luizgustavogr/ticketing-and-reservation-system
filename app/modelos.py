@@ -1,7 +1,15 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, false, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -28,12 +36,34 @@ class Evento(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(200))
-    capacidade: Mapped[int]
-    # Not the whole stock: most of it is in StockShard. See app/stock.py.
-    disponiveis: Mapped[int]
+    # Empty for events without a category, which have no sections. See app/venues.py.
+    category: Mapped[str | None] = mapped_column(String(20))
+    capacidade: Mapped[int | None]  # empty: no limit
+    # Not the whole stock: the rest is in StockShard or in Section. See app/stock.py.
+    disponiveis: Mapped[int | None]
     versao: Mapped[int] = mapped_column(server_default="0")
     # With numbered seats, or general admission. See app/seats.py.
     seated: Mapped[bool] = mapped_column(server_default=false())
+
+
+class Section(Base):
+    """Part of a place, with its own price, stock and waitlist."""
+
+    __tablename__ = "sections"
+    __table_args__ = (
+        CheckConstraint("available >= 0", name="ck_section_available_not_negative"),
+        UniqueConstraint("event_id", "code", name="uq_sections_code"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("eventos.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(50))
+    price_cents: Mapped[int]
+    # Both empty when there is no limit of tickets.
+    capacity: Mapped[int | None]
+    available: Mapped[int | None]
+    per_row: Mapped[int | None]  # empty: no numbered seats
 
 
 class StockShard(Base):
@@ -55,6 +85,8 @@ class Pedido(Base):
     comprador: Mapped[str] = mapped_column(String(100))
     chave_idempotencia: Mapped[str] = mapped_column(String(100), unique=True)
     status: Mapped[str] = mapped_column(String(20), default=Status.RESERVADO)
+    # Empty in events without sections.
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("sections.id"))
     # Empty in general admission and while on the waitlist.
     seat: Mapped[int | None]
     # Vazio enquanto está em espera.

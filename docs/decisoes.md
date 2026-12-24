@@ -51,3 +51,11 @@
 | No seat sold twice | The event row is locked while seats are given, and a unique index covers mistakes | Purchases already lock that row, so it costs one query per group | The rule lives in two places |
 | Returned seat | Goes to the first on the waitlist, closest to the stage first | Keeps the rule that nobody waits while there is a free ticket | People on the waitlist do not choose |
 | Seats on the map | At most 600 per event; rows and numbers come from the layout | One dot per seat still fits a phone, by scrolling | Changing the layout would rename seats already sold; arenas would need sections |
+| Event categories | Talks, sports, music and online; the category decides the place, its sections and the drawing | The map is always faithful to what is on sale | Every stadium is the same; a real one would need its own plan |
+| Older events | Stay without a category, and so do load tests that do not ask for one | Nothing already sold changes, and new measurements can be compared with old ones | Two kinds of events to maintain |
+| Stock of a section | Its own row, with its own lock and waitlist | People in different sections never wait for each other's lock | 24 sections make many small groups, which cost more than a few large ones |
+| Choosing in a stadium | Section first, then seat | Works on a phone and with thousands of seats | One more click |
+| Concert | Only the boxes have numbered seats; the floors are cheaper and without seats | It is how concerts work | None |
+| Price | Per section, derived from the cheapest one, in dollars | Whoever creates the event types a single number | The proportions between sections are fixed |
+| Online events | No limit, no waitlist | A broadcast does not run out of places | Nothing to compete for, so they do not show what the project is about |
+| Seats on the live screen | Only those of the open section are sent, together with the summary | A whole stadium every second would be too much, and the browser allows few connections | Looking at another section takes about a moment to load |

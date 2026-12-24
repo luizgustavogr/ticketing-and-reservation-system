@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { chaveDoPedido } from './tentativas'
-import type { Evento, Pedido, Resumo } from './tipos'
+import type { Category, Evento, Pedido, Resumo, Section } from './tipos'
 
 class FonteFalsa extends EventTarget {
   static CLOSED = 2
@@ -26,7 +26,7 @@ class FonteFalsa extends EventTarget {
   }
 }
 
-type Envio = { url: string; chave: string; corpo: { comprador: string; seat?: number } }
+type Envio = { url: string; chave: string; corpo: { comprador: string; seat?: number; section_id?: number } }
 let envios: Envio[]
 let respostas: (() => Response)[]
 let evento: Evento
@@ -39,7 +39,7 @@ const cair = () => {
   throw new TypeError('Failed to fetch')
 }
 const resumo = (parte: Partial<Resumo>): Resumo => ({
-  evento_id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, reservados: 0, confirmados: 7, seated: false,
+  evento_id: 7, nome: 'Show', category: null, sections: [], capacidade: 10, disponiveis: 3, reservados: 0, confirmados: 7, seated: false,
   seats_paid: [], seats_held: [],
   recusados: 0, expirados: 0, em_espera: 0, desistencias: 0, ultimos: [], ...parte,
 })
@@ -50,8 +50,8 @@ beforeEach(() => {
   FonteFalsa.abertas = []
   envios = []
   respostas = []
-  evento = { id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, seated: false, em_espera: 0 }
-  pedido = { pedido_id: 42, evento_id: 7, status: 'reservado', expira_em: null, seat: null, posicao: null }
+  evento = { id: 7, nome: 'Show', category: null, price_from: null, capacidade: 10, disponiveis: 3, seated: false, em_espera: 0 }
+  pedido = { pedido_id: 42, evento_id: 7, status: 'reservado', expira_em: null, section_id: null, seat: null, posicao: null }
   vi.stubGlobal('fetch', async (url: string, opcoes?: RequestInit) => {
     if (opcoes?.method === 'POST') {
       const chave = new Headers(opcoes.headers).get('Idempotency-Key')!
@@ -281,4 +281,125 @@ test('the live panel marks the seats people chose', async () => {
   expect(dots.indexOf('seat paid')).toBe(8)
   expect(dots.indexOf('seat held')).toBe(1)
   expect(dots.filter((d) => d === 'seat')).toHaveLength(8)
+})
+
+const section = (id: number, code: string, part: Partial<Section> = {}): Section => ({
+  id, code, name: code, price_cents: 5000, capacity: 48, available: 48, per_row: null,
+  taken: 0, waiting: 0, ...part,
+})
+const place = (category: Category, sections: Section[]) => {
+  evento = { ...evento, category, sections, price_from: 5000, capacidade: 96, disponiveis: 96 }
+  return { category, sections, capacidade: 96, disponiveis: 96 }
+}
+const area = (id: number) =>
+  act(async () => {
+    caixa
+      .querySelector(`[data-section="${id}"] path`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+
+test('concert: the floor has no seats, and a box opens its own seat map', async () => {
+  const music = place('music', [
+    section(1, 'floor'),
+    section(2, 'box-left', { price_cents: 15000, per_row: 8 }),
+  ])
+  pedido = { ...pedido, section_id: 2, seat: 10 }
+  respostas = [json(409, { code: 'seat_taken' }), json(201, pedido)]
+  await abrir('/events/7')
+  await receber('resumo', resumo(music))
+  await digitar('Ana')
+  await clicar('Buy ticket') // no section chosen: nothing is sent
+  expect(envios).toHaveLength(0)
+  await area(1)
+  expect(field('seat')).toBeNull()
+  expect(caixa.textContent).toContain('Buy ticket for $50')
+
+  await area(2)
+  expect(FonteFalsa.abertas.map((f) => f.url)).toEqual(['/api/sections/2/ao-vivo'])
+  expect(caixa.textContent).toContain('Loading the seat map')
+  await receber('resumo', resumo({ ...music, section_id: 2, seats_taken: [1] }))
+  await pick(1)
+  expect(field('seat').value).toBe('')
+  await pick(9)
+  await clicar('Buy seat B1 for $150')
+  expect(caixa.textContent).toContain('Someone got that seat first')
+  await pick(10)
+  await clicar('Buy seat B2 for $150')
+  expect(envios.map((e) => e.corpo)).toEqual([
+    { comprador: 'Ana', seat: 9, section_id: 2 },
+    { comprador: 'Ana', seat: 10, section_id: 2 },
+  ])
+  expect(caixa.querySelector('.ticket-section')!.textContent).toBe('box-left $150')
+  expect(caixa.querySelector('.ticket-seat')!.textContent).toBe('Row BSeat 2')
+})
+
+test('a sold-out section leads to its own waitlist, while others are still on sale', async () => {
+  const sports = place('sports', [
+    section(1, '101', { available: 0, waiting: 3, per_row: 8 }),
+    section(2, '102', { per_row: 8 }),
+  ])
+  respostas = [json(201, { ...pedido, status: 'em_espera', posicao: 4 })]
+  await abrir('/events/7')
+  await receber('resumo', resumo(sports))
+  await digitar('Ana')
+  await choose('section', '1')
+  await receber('resumo', resumo({ ...sports, section_id: 1, seats_taken: [] }))
+  expect(caixa.textContent).toContain('3 ahead of you')
+  await clicar('Join the waitlist')
+  expect(envios.map((e) => [e.url, e.corpo])).toEqual([
+    ['/api/eventos/7/espera', { comprador: 'Ana', section_id: 1 }],
+  ])
+})
+
+test('without an answer, the section is kept after reloading, with the same key', async () => {
+  const music = place('music', [section(1, 'floor'), section(3, 'front-floor')])
+  respostas = [cair, json(200, { ...pedido, section_id: 3 })]
+  await abrir('/events/7')
+  await receber('resumo', resumo(music))
+  await digitar('Ana')
+  await choose('section', '3')
+  await clicar('Buy ticket for $50')
+  await act(async () => raiz.unmount())
+  await abrir('/events/7')
+  expect(field('section').value).toBe('3')
+  await clicar('Try again')
+  expect(envios[0]!.chave).toBe(envios[1]!.chave)
+  expect(envios[1]!.corpo.section_id).toBe(3)
+})
+
+test('online has no map, no limit and no choice to make', async () => {
+  place('online', [section(5, 'online', { capacity: null, available: null, price_cents: 1990 })])
+  evento = { ...evento, capacidade: null, disponiveis: null }
+  respostas = [json(201, { ...pedido, section_id: 5 })]
+  await abrir('/events/7')
+  expect(caixa.querySelector('.venue')).toBeNull()
+  expect(field('section')).toBeNull()
+  expect(caixa.textContent).toContain('no limit of places')
+  await digitar('Ana')
+  await clicar('Buy ticket for $19.90')
+  expect(envios[0]!.corpo).toEqual({ comprador: 'Ana', section_id: 5 })
+})
+
+test('the categories filter the events in the API', async () => {
+  const urls: string[] = []
+  const list: Evento[] = [
+    { ...evento, id: 9, nome: 'Derby', category: 'sports', price_from: 4000 },
+    {
+      ...evento, id: 8, nome: 'Webinar', category: 'online', capacidade: null,
+      disponiveis: null, price_from: 900,
+    },
+  ]
+  vi.stubGlobal('fetch', async (url: string) => {
+    urls.push(url)
+    const wanted = list.filter((e) => !url.includes('category') || url.includes(e.category!))
+    return new Response(JSON.stringify(wanted))
+  })
+  await abrir('/')
+  expect(caixa.textContent).toContain('Sports, from $40')
+  expect(caixa.textContent).toContain('No limit of places')
+  await clicar('Online')
+  expect(urls.at(-1)).toBe('/api/eventos?limite=20&category=online')
+  expect([...caixa.querySelectorAll('.wall h2')].map((h) => h.textContent)).toEqual(['Webinar'])
+  await clicar('Music')
+  expect(caixa.textContent).toContain('No events match')
 })

@@ -26,17 +26,18 @@ async def processar_pagamento(pedido_id: int) -> str:
     aprovado = await cobrar(pedido_id)
 
     async with criar_sessao() as sessao:
-        evento_id = await sessao.scalar(
+        changed = await sessao.execute(
             update(Pedido)
             .where(Pedido.id == pedido_id, Pedido.status == Status.RESERVADO)
             .values(status=Status.CONFIRMADO if aprovado else Status.RECUSADO)
-            .returning(Pedido.evento_id)
+            .returning(Pedido.evento_id, Pedido.section_id)
         )
-        # evento_id vazio: expirou durante a cobrança. O estorno fica com as rotinas.
-        if evento_id is not None and not aprovado:
-            await devolver_ingressos(sessao, evento_id, 1)
+        place = changed.one_or_none()
+        # place vazio: expirou durante a cobrança. O estorno fica com as rotinas.
+        if place is not None and not aprovado:
+            await devolver_ingressos(sessao, place.evento_id, 1, place.section_id)
         await sessao.commit()
-    if evento_id is None:
+    if place is None:
         return "expired"
     return "approved" if aprovado else "declined"
 
@@ -49,19 +50,22 @@ async def expirar_reservas(sessao: AsyncSession, limite: int = 500) -> int:
         .limit(limite)
         .with_for_update(skip_locked=True)
     )
-    eventos = (
-        await sessao.scalars(
+    places = (
+        await sessao.execute(
             update(Pedido)
             .where(Pedido.id.in_(vencidas))
             .values(status=Status.EXPIRADO)
-            .returning(Pedido.evento_id)
+            .returning(Pedido.evento_id, Pedido.section_id)
             .execution_options(synchronize_session=False)
         )
     ).all()
-    for evento_id, quantidade in sorted(Counter(eventos).items()):
-        await devolver_ingressos(sessao, evento_id, quantidade)
+    # Always in the same order, so that two of these never block each other forever.
+    returned = Counter((place.evento_id, place.section_id) for place in places)
+    for evento_id, section_id in sorted(returned, key=lambda p: (p[0], p[1] or 0)):
+        quantidade = returned[evento_id, section_id]
+        await devolver_ingressos(sessao, evento_id, quantidade, section_id)
     await sessao.commit()
-    return len(eventos)
+    return len(places)
 
 
 async def estornar_orfas(sessao: AsyncSession) -> int:

@@ -244,6 +244,29 @@ Run on 2026-12-24 with `SEATED=1 COMPRADORES=2000 INGRESSOS=500 docker compose r
 
 508 purchases were accepted because seats from declined payments were sold again.
 
+## Events with sections
+
+Everybody arrives at the same time and goes for a random section, larger ones more often. In numbered
+sections, whoever loses a seat tries another one. Run on 2026-12-24 with `CATEGORY=sports COMPRADORES=2000`
+and `CATEGORY=music COMPRADORES=3000`:
+
+| What | Stadium, 2,000 people | Concert, 3,000 people |
+|---|---|---|
+| Oversold, in any section | 0 | 0 |
+| Seats sold twice | 0 | 0 |
+| Seats lost to someone faster | 880 | 431 |
+| Errors | 0 | 0 |
+| p95 of each try | 3.27 s | 4.10 s |
+| Final audit | Consistent, 1,802 paid | Consistent, 1,955 paid |
+
+**Known limit:** a stadium answers more slowly than a single hall (0.83 s above). With 24 sections and 4
+copies of the API, purchases form many small groups instead of a few large ones. During the sale, most
+of the open database connections were waiting for the API or for the turn of their section, not for the disk.
+
+Sales without sections kept their speed: 5,000 people and 5,000 tickets, 3 alternating rounds of each version,
+medians of 1,190 per second before and 1,210 after. The computer was busy with other programs, which is why both
+are below the 3,190 measured earlier.
+
 ## Casos cobertos por testes automatizados
 
 `uv run pytest` verifica situações difíceis de acertar em um teste de carga:
@@ -264,12 +287,14 @@ Run on 2026-12-24 with `SEATED=1 COMPRADORES=2000 INGRESSOS=500 docker compose r
 - Groups of purchases: exact stock with four processes at once, one order per key, and one invalid purchase does not take down the group.
 - Database down during a group: everyone in it gets the error at once.
 - Seats: 80 people after the same one, 150 filling a hall of 60, returned seats inherited by the waitlist, and a repeated seat refused by the database itself.
+- Sections: 500 people emptying five at once, a returned ticket going only to who waits for that section, online events without a limit, and an audit that notices one section hiding the mistake of another.
 - Redis: exact stock, a returned ticket reopens the sale, and sales continue without it.
 
 `npm --prefix frontend test` verifica as telas:
 
 - Resposta perdida: repete com a mesma chave, mesmo se esgotar ou a página for recarregada.
 - "Esgotado" leva à lista de espera, e "ainda há ingressos" leva de volta à compra.
+- Choosing a section by map or by field, joining the waitlist of one section, and buying online.
 - Choosing a seat by map or by fields, losing it to someone else, and keeping it when the answer is lost.
 - As conexões ao vivo são fechadas ao sair da tela ou quando o pedido termina.
 
