@@ -49,9 +49,9 @@ def test_groups_purchases_that_arrive_together(monkeypatch):
     sizes = []
     original = batching.write_batch
 
-    async def spy(event, batch):
+    async def spy(target, batch):
         sizes.append(len(batch))
-        return await original(event, batch)
+        return await original(target, batch)
 
     monkeypatch.setattr(batching, "write_batch", spy)
     monkeypatch.setattr(batching, "MAX_BATCH", 20)
@@ -96,7 +96,7 @@ def test_one_bad_purchase_does_not_take_down_the_group():
 def test_database_failure_reaches_everyone_at_once(monkeypatch):
     calls = []
 
-    async def fail(event, batch):
+    async def fail(target, batch):
         calls.append(len(batch))
         raise OSError("database down")
 

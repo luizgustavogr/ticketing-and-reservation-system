@@ -1,6 +1,6 @@
 import { diferencaDoRelogio } from './contagem'
 import { encerrarTentativa, iniciarTentativa, type Acao } from './tentativas'
-import type { Evento, Pedido } from './tipos'
+import type { Category, Evento, Pedido } from './tipos'
 
 export class ErroDaApi extends Error {
   constructor(
@@ -64,14 +64,19 @@ export async function pedirIngresso(
   eventoId: number,
   comprador: string,
   seat: number | null = null,
+  section: number | null = null,
 ): Promise<Resultado> {
-  const chave = iniciarTentativa(acao, eventoId, comprador, seat)
+  const chave = iniciarTentativa(acao, eventoId, comprador, seat, section)
   let resultado: Resultado
   try {
     const resposta = await fetch(`/api/eventos/${eventoId}/${acao}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': chave },
-      body: JSON.stringify(seat === null ? { comprador } : { comprador, seat }),
+      body: JSON.stringify({
+        comprador,
+        ...(seat !== null && { seat }),
+        ...(section !== null && { section_id: section }),
+      }),
       signal: AbortSignal.timeout(LIMITE_MS),
     })
     const corpo: unknown = await resposta.json().catch(() => null)
@@ -99,8 +104,13 @@ async function buscar(caminho: string, opcoes?: RequestInit): Promise<Response> 
   return resposta
 }
 
-export async function listarEventos(limite: number, signal?: AbortSignal): Promise<Evento[]> {
-  return (await buscar(`/eventos?limite=${limite}`, { signal })).json()
+export async function listarEventos(
+  limite: number,
+  signal?: AbortSignal,
+  category?: Category | null,
+): Promise<Evento[]> {
+  const filter = category ? `&category=${category}` : ''
+  return (await buscar(`/eventos?limite=${limite}${filter}`, { signal })).json()
 }
 
 export async function buscarEvento(id: number, signal?: AbortSignal): Promise<Evento> {

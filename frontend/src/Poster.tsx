@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { lookOf, type Look } from './look'
+import type { Category } from './tipos'
 
 /** Colors of the event as CSS variables, for any block that wears them. */
 export function posterColors(name: string): CSSProperties {
@@ -88,6 +89,18 @@ const DRAWINGS: Record<Look['motif'], (seed: number) => ReactNode> = {
       <circle cx={150} cy={130} r={14} fill="var(--ground)" />
     </>
   ),
+  screen: (seed) => (
+    <>
+      <rect x={55} y={62} width={190} height={118} rx={9} fill="var(--accent)" />
+      <rect x={65} y={72} width={170} height={98} rx={3} fill="var(--shape)" />
+      <path d="M126 180 H174 L186 220 H114 Z" fill="var(--accent)" />
+      <path
+        d="M132 94 L176 121 L132 148 Z"
+        fill="var(--ground)"
+        transform={`rotate(${(seed % 3) * 4 - 4} 150 121)`}
+      />
+    </>
+  ),
   tiles: (seed) =>
     range(12).map((i) => {
       const turn = ((seed >>> i) % 4) * 90
@@ -104,8 +117,8 @@ const DRAWINGS: Record<Look['motif'], (seed: number) => ReactNode> = {
 }
 
 /** Only the drawing: it adds nothing for screen readers. */
-export function PosterArt({ name }: { name: string }) {
-  const { motif, seed } = lookOf(name)
+export function PosterArt({ name, category }: { name: string; category?: Category | null }) {
+  const { motif, seed } = lookOf(name, category)
   return (
     <svg
       className="poster-art"

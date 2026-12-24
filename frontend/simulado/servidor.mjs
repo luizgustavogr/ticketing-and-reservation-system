@@ -24,12 +24,15 @@ const freeSeat = (e) => {
   const free = Array.from({ length: e.capacidade }, (_, i) => i + 1).filter((s) => !taken.includes(s))
   return free[Math.floor(Math.random() * free.length)]
 }
-const verEvento = (e) => ({ ...e, em_espera: doEvento(e.id, 'em_espera').length })
+// Only events without a category: the others need the real API.
+const PLAIN = { category: null, price_from: null, sections: [] }
+const verEvento = (e) => ({ ...PLAIN, ...e, em_espera: doEvento(e.id, 'em_espera').length })
 const verPedido = (p) => ({
   pedido_id: p.id,
   evento_id: p.evento_id,
   status: p.status,
   expira_em: p.expira_em,
+  section_id: null,
   seat: p.seat,
   posicao:
     p.status === 'em_espera'
@@ -39,6 +42,7 @@ const verPedido = (p) => ({
 const verResumo = (e) => {
   const contar = (status) => doEvento(e.id, status).length
   return {
+    ...PLAIN,
     evento_id: e.id,
     nome: e.nome,
     capacidade: e.capacidade,

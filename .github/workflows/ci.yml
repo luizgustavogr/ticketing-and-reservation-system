@@ -93,6 +93,17 @@ jobs:
             echo "$result" | grep -qF "$expected" || { echo "::error::missing $expected"; exit 1; }
           done
           if echo "$result" | grep -qF '"confirmados":0,'; then echo '::error::nothing was sold'; exit 1; fi
+      - name: 500 people compete for the sections of a concert
+        env:
+          COMPRADORES: 500
+          CATEGORY: music
+        run: |
+          docker compose run --rm -T --no-deps k6 2>&1 | tee sections.txt
+          result=$(grep 'AUDITORIA FINAL' sections.txt | tr -d '\\')
+          for expected in '"consistente":true' '"vendidos_a_mais":0' '"cobrados_sem_ingresso":0'; do
+            echo "$result" | grep -qF "$expected" || { echo "::error::missing $expected"; exit 1; }
+          done
+          if echo "$result" | grep -qF '"confirmados":0,'; then echo '::error::nothing was sold'; exit 1; fi
       - name: Attacks are refused
         run: python3 carga/security.py
       - name: Logs do sistema

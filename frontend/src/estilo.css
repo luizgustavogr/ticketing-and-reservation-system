@@ -104,6 +104,8 @@ main { padding-block: 0.75rem 5rem; }
 .poster h2 a { text-decoration: none; }
 .poster h2 a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 .poster .poster-art { flex: 1 1 0; min-height: 45%; width: 100%; }
+.poster-state strong { display: block; }
+.categories { flex-basis: 100%; order: 1; gap: 0.25rem; }
 .poster-state { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
 /* Event */
@@ -139,6 +141,51 @@ main { padding-block: 0.75rem 5rem; }
 .seat-fields p { display: grid; gap: 1rem; }
 @media (pointer: coarse) { .seat-scroll svg { min-width: calc(var(--dots) * 26px); } }
 
+/* Places seen from above. A darker tone is a higher price. */
+.venue { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 1rem; padding: 0 clamp(0.5rem, 2vw, 1.5rem) 1.75rem; }
+.venue svg { display: block; width: 100%; }
+.venue figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.5rem; font-weight: 600; }
+.venue text { text-anchor: middle; font-family: var(--display); }
+.venue-solid { fill: var(--poster-ink); }
+.venue-hole { fill: var(--ground); }
+.venue-front { fill: var(--ground); font-size: 34px; font-weight: 800; }
+.venue-note { fill: var(--poster-ink); font-size: 22px; font-weight: 700; }
+.truss { fill: none; stroke: var(--poster-ink); stroke-width: 3; }
+.lamp { fill: var(--shape); stroke: var(--poster-ink); stroke-width: 3; }
+.beam { fill: var(--shape); opacity: 0.35; }
+.field-lines { fill: none; stroke: #fff; stroke-width: 3; }
+.area, .tier { --tone: color-mix(in srgb, var(--poster-ink) calc(6% + var(--tier, 0) * 9%), var(--ground)); }
+.area { cursor: pointer; }
+.area-shape { fill: var(--tone); stroke: var(--poster-ink); stroke-width: 2; transition: fill 0.15s; }
+.area-row { fill: none; stroke: var(--poster-ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0 12; opacity: 0.4; }
+.person { fill: var(--poster-ink); opacity: 0.3; }
+.area-plate { fill: var(--tone); transition: fill 0.15s; }
+.area-name { fill: var(--poster-ink); font-size: 23px; font-weight: 800; }
+.area-price { fill: var(--poster-ink); font-size: 20px; font-weight: 600; }
+.area:hover .area-shape { stroke-width: 6; }
+.area.full { --tone: var(--ground); }
+.area.full .area-shape { stroke-dasharray: 7 6; }
+.area.full .area-row, .area.full .person { opacity: 0.12; }
+.area.chosen { --tone: var(--poster-ink); }
+.area.chosen text { fill: var(--ground); }
+.area.chosen .area-row, .area.chosen .person { stroke: var(--ground); opacity: 0.45; }
+.area.chosen .person { fill: var(--ground); stroke: none; }
+.tier { display: flex; align-items: center; gap: 0.5rem; }
+.tier::before { content: ''; width: 1.1rem; height: 1.1rem; border: 2px solid var(--poster-ink); border-radius: 0.25rem; background: var(--tone); }
+.tier.full::before { border-style: dashed; background: none; }
+.map-path { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0 clamp(1.5rem, 4vw, 2.75rem) 1rem; }
+.map-path button { padding: 0.5rem 1rem; border: 2px solid var(--poster-ink); border-radius: 99px; background: transparent; cursor: pointer; font-weight: 600; }
+.map-path button:hover { background: var(--poster-ink); color: var(--ground); }
+.map-path strong { font: 800 1.5rem/1 var(--display); }
+.map-stage.map-field { fill: #2f8a4c; }
+.map-field + .map-stage-name { fill: #fff; }
+/* On the live panel the tone is how full each part is, and the lights are off. */
+.venue-live { --ground: var(--page); --poster-ink: var(--ink); --shape: var(--held); max-width: 52rem; margin-inline: auto; padding-bottom: 0; }
+.venue-live .area { --tone: color-mix(in srgb, #1f7a58 calc(var(--share) * 100%), var(--paper)); cursor: default; }
+.venue-live .area-shape { stroke: #7a6a88; transition: fill 0.5s; }
+.venue-live .area:hover .area-shape { stroke-width: 2; }
+.venue-live .area-row, .venue-live .person { opacity: 0.18; }
+
 /* Order: a ticket with a tear-off stub */
 .ingresso { --hole: 0.8rem; display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 15rem); min-height: 25rem; margin-top: 1rem; filter: drop-shadow(0 1.25rem 1.5rem rgb(26 15 36 / 0.18)); }
 .ingresso-corpo { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--ground, var(--line)); color: var(--poster-ink); border-radius: 0.75rem 0 0 0.75rem; }
@@ -147,6 +194,7 @@ main { padding-block: 0.75rem 5rem; }
 .ticket-state { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 3rem); background: var(--paper); mask: radial-gradient(circle var(--hole) at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
 .ticket-state h1 { font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 900; margin-bottom: 0.5rem; }
 .ingresso-canhoto { display: grid; align-content: center; gap: 1rem; padding: 1.75rem 1.5rem; background: var(--paper); border-left: 3px dashed var(--page); border-radius: 0 0.75rem 0.75rem 0; mask: radial-gradient(circle var(--hole) at 0 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+.ticket-section strong { display: block; font: 800 1.5rem/1.1 var(--display); }
 .ticket-seat { display: flex; gap: 1.75rem; }
 .ticket-seat strong { display: block; font: 800 2.75rem/1 var(--display); }
 .barcode { width: 100%; height: 5rem; fill: var(--ink); }

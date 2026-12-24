@@ -14,6 +14,7 @@ The challenge is to sell exactly what is available, without overselling, chargin
 - **From 352 to 3,190 tickets sold per second**, on the same computer and with no errors, by writing purchases in groups. The 95th percentile fell from 12.85 to 1.13 s. [How it was measured](#removing-the-database-bottleneck).
 - **A double click does not buy twice.** Each attempt has a unique key, and repeating it returns the same order.
 - **It survives failures.** In 5 tests with 5,000 people, one of the APIs was killed in the middle of the sale, cutting off more than a thousand purchases. Nginx repeated all of them on another copy, and nobody got an error. With RabbitMQ down, sales went on.
+- **Four kinds of events, each with its own place.** A stadium around the field, a concert with floor and boxes, an auditorium, and online events without a limit. Each section has its own price, stock and waitlist.
 - **Numbered seats.** People choose their seat on a live map, and the database guarantees that no seat is sold twice. With 2,000 people after 500 seats, 5,089 tries lost to someone faster and none was repeated.
 - **Waitlist.** If a payment is declined, the ticket goes straight to the next person in line.
 - **Everything live.** Tickets left, place in line and order status change on the screen without reloading.
@@ -23,6 +24,12 @@ The challenge is to sell exactly what is available, without overselling, chargin
 | Events | Purchase |
 |---|---|
 | ![List of events](docs/imagens/eventos.png) | ![Buying a ticket](docs/imagens/compra.png) |
+
+**Choosing a place**
+
+| Stadium | Concert |
+|---|---|
+| ![Stadium with its sections](docs/imagens/estadio.png) | ![Stage, floor and boxes](docs/imagens/show.png) |
 
 **Waitlist**
 
@@ -34,7 +41,14 @@ The challenge is to sell exactly what is available, without overselling, chargin
 
 Each event gets its own poster, drawn from its name: colors and drawing are always the same for the same name, and no image needs to be uploaded.
 
-Events are either **seated**, with up to 600 numbered seats to choose from, or **general admission**. Clicking a seat does not hold it: whoever buys first gets it, and the other person is told right away.
+| Category | Place | Numbered seats |
+|---|---|---|
+| Talks | Auditorium with 300 seats, in three groups of rows | All |
+| Sports | Stadium with 3,600 seats, in 24 sections | All |
+| Music | Concert for 2,168 people: two floors and three boxes | Only the boxes; the floors are cheaper |
+| Online | No place and no limit | None |
+
+People choose a section on the map, which opens its seats. Clicking a seat does not hold it: whoever buys first gets it, and the other person is told right away.
 
 ## Technologies
 
@@ -98,6 +112,7 @@ The panel switches to the test event by itself. At the end, the line `AUDITORIA 
 | `INGRESSOS` | Tickets of the event | 500 |
 | `ESPERA` | `1`: whoever is left out joins the waitlist | 0 |
 | `CLIQUES` | `2`: everybody double-clicks | 1 |
+| `CATEGORY` | `talk`, `sports`, `music` or `online`: an event with sections, each person goes for a random one. Ignores `INGRESSOS` | none |
 | `SEATED` | `1`: numbered seats (up to 600), each person tries random ones. Ignores `CLIQUES` and `ESPERA` | 0 |
 
 If memory or CPU runs short, start with 1,000 buyers.
@@ -223,6 +238,7 @@ app/          API, worker and routines
   compras.py    purchase rule and the versions compared
   batching.py   purchases written in groups (the default)
   seats.py      numbered seats: who gets each one
+  venues.py     the places: sections, sizes and prices
   stock.py      free tickets, and the stock split into shards
   gate.py       Redis in front of the database (optional)
   espera.py     waitlist
@@ -234,6 +250,8 @@ docs/         API contract, decisions, problems and scenarios
 frontend/     React site
   look.ts       colors and drawing of each poster
   Hall.tsx      the audience of the live panel
+  venues.ts     where each section is drawn
+  VenueMap.tsx  stadium, concert and auditorium
   SeatMap.tsx   the map where people choose their seat
 migracoes/    database changes
 monitoring/   Prometheus settings and the Grafana dashboard

@@ -48,17 +48,53 @@ export function seatRadius(count: number): number {
 }
 
 /** Seats are numbered from 1, front row first, as the API does. */
-export function rowsOf(capacity: number): number[][] {
+export function rowsOf(seats: Seat[]): number[][] {
   const rows: number[][] = []
-  arrange(capacity).forEach((seat, i) => (rows[seat.row] ??= []).push(i + 1))
+  seats.forEach((seat, i) => (rows[seat.row] ??= []).push(i + 1))
   return rows
 }
 
 export const rowLetter = (row: number) => String.fromCharCode(65 + row)
 
-export function seatName(seat: number, capacity: number): string {
-  const place = arrange(capacity)[seat - 1]
+/** Row and number of a seat, in a section or in an event without sections. */
+export function seatPlace(seat: number, capacity: number | null, perRow?: number | null) {
+  if (perRow) return { row: Math.floor((seat - 1) / perRow), number: ((seat - 1) % perRow) + 1 }
+  return arrange(capacity ?? 0)[seat - 1]
+}
+
+export function seatName(seat: number, capacity: number | null, perRow?: number | null): string {
+  const place = seatPlace(seat, capacity, perRow)
   return place ? `${rowLetter(place.row)}${place.number}` : `${seat}`
+}
+
+/** What the map and the fields need to know about a group of seats. */
+export type Layout = { seats: Seat[]; radius: number; width: number; height: number; front: string }
+
+export const hallLayout = (capacity: number): Layout => ({
+  seats: arrange(capacity),
+  radius: seatRadius(capacity),
+  width: HALL.width,
+  height: HALL.height,
+  front: 'stage',
+})
+
+/** One section: straight rows that bend slightly around what everyone came to see. */
+export function blockLayout(capacity: number, perRow: number, front: string): Layout {
+  const gap = Math.min(62, 960 / perRow)
+  const width = Math.max(760, perRow * gap)
+  const bend = 26
+  const seats = Array.from({ length: capacity }, (_, i) => {
+    const [row, column] = [Math.floor(i / perRow), i % perRow]
+    const side = (column - (perRow - 1) / 2) / (perRow / 2)
+    return {
+      x: width / 2 + (column - (perRow - 1) / 2) * gap,
+      y: 140 + row * gap + bend * (1 - side * side),
+      row,
+      number: column + 1,
+    }
+  })
+  const rows = Math.ceil(capacity / perRow)
+  return { seats, radius: gap * 0.4, width, height: 140 + bend + rows * gap, front }
 }
 
 /** How many seats each situation takes, from the stage outwards. */

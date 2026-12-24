@@ -1,8 +1,9 @@
 """Stock split into shards, so purchases of the same event do not queue for one row.
 
-An event's free tickets are the sum of two places:
+An event's free tickets are the sum of these places, or empty when there is no limit:
 
 - its shards (stock_shards), filled when the event is created. They only go down;
+- its sections, in events with a category (app/venues.py), which work on their own;
 - eventos.disponiveis, which receives returned tickets when nobody is waiting.
 
 That split is what keeps the waitlist rule safe. Someone joining the waitlist locks the
@@ -18,7 +19,8 @@ from sqlalchemy import DateTime, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.modelos import Evento, Pedido, Status, StockShard
+from app.modelos import Evento, Pedido, Section, Status, StockShard
+from app.venues import Category, capacity_of, sections_of
 
 SHARDS = int(os.environ.get("STOCK_SHARDS", "16"))
 
@@ -28,8 +30,14 @@ _in_shards = (
     .correlate(Evento)
     .scalar_subquery()
 )
+_in_sections = (
+    select(func.coalesce(func.sum(Section.available), 0))
+    .where(Section.event_id == Evento.id)
+    .correlate(Evento)
+    .scalar_subquery()
+)
 # Free tickets of an event, for any query that reads from eventos.
-AVAILABLE = Evento.disponiveis + _in_shards
+AVAILABLE = Evento.disponiveis + _in_shards + _in_sections
 
 
 async def create_event(
@@ -47,6 +55,23 @@ async def create_event(
             StockShard(event_id=evento.id, shard=i, available=each + (i < extra))
             for i in range(shards)
         )
+    await sessao.commit()
+    return evento
+
+
+async def create_categorized_event(
+    sessao: AsyncSession, nome: str, category: Category, price_cents: int
+) -> Evento:
+    capacity = capacity_of(category)
+    evento = Evento(
+        nome=nome,
+        category=category,
+        capacidade=capacity,
+        disponiveis=None if capacity is None else 0,  # the stock is in the sections
+    )
+    sessao.add(evento)
+    await sessao.flush()
+    sessao.add_all(sections_of(evento.id, category, price_cents))
     await sessao.commit()
     return evento
 

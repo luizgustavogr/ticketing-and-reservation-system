@@ -10,6 +10,15 @@ import { holdsTicket, NOME_DO_STATUS, type Evento, type Pedido } from '../tipos'
 const LIMIT = 20
 type Ticket = { order: Pedido; event: Evento }
 
+function placeText(order: Pedido, event: Evento) {
+  const section = event.sections?.find((s) => s.id === order.section_id)
+  const seat =
+    order.seat && holdsTicket(order.status)
+      ? `, seat ${seatName(order.seat, event.capacidade, section?.per_row)}`
+      : ''
+  return `${section ? `, ${section.name}` : ''}${seat}`
+}
+
 export function MyTickets() {
   const [ids] = useState(() => myOrders().slice(0, LIMIT))
   const [tickets, setTickets] = useState<Ticket[] | null>(ids.length ? null : [])
@@ -56,7 +65,7 @@ export function MyTickets() {
           {tickets.map(({ order, event }) => (
             <li key={order.pedido_id} className="stub" style={posterColors(event.nome)}>
               <div className="stub-art">
-                <PosterArt name={event.nome} />
+                <PosterArt name={event.nome} category={event.category} />
               </div>
               <div>
                 <h2>
@@ -64,7 +73,7 @@ export function MyTickets() {
                 </h2>
                 <p>
                   Order {order.pedido_id}
-                  {order.seat && holdsTicket(order.status) ? `, seat ${seatName(order.seat, event.capacidade)}` : ''}:{' '}
+                  {placeText(order, event)}:{' '}
                   <span className={`marca-status ${order.status}`}>{NOME_DO_STATUS[order.status]}</span>
                 </p>
               </div>
