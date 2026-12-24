@@ -1,102 +1,102 @@
 # Tickets Manager
 
-Sistema de venda de ingressos feito para o pior momento possível: **milhares de pessoas tentando comprar os mesmos ingressos ao mesmo tempo**.
+A ticket sales system built for the worst possible moment: **thousands of people trying to buy the same tickets at the same time**.
 
-O desafio é vender exatamente a quantidade disponível, sem vender a mais, cobrar duas vezes ou perder pedidos, mesmo quando partes do sistema caem no meio da venda.
+The challenge is to sell exactly what is available, without overselling, charging twice or losing orders, even when parts of the system go down in the middle of the sale.
 
-![Painel ao vivo durante um teste de carga](docs/imagens/painel.png)
+![Live panel during a load test](docs/imagens/painel.png)
 
 *Live panel during a load test: 2,000 simultaneous people, 1,500 tickets. Each dot is worth 3 tickets: green is paid, yellow is being paid.*
 
-## Destaques
+## Highlights
 
-- **Nenhum ingresso vendido a mais.** Com 5.000 compradores simultâneos para 500 ingressos, a primeira versão vendeu 5.000. A atual nunca passa de 500.
+- **No ticket is oversold.** With 5,000 simultaneous buyers for 500 tickets, the first version sold 5,000. The current one never goes past 500.
 - **From 352 to 3,190 tickets sold per second**, on the same computer and with no errors, by writing purchases in groups. The 95th percentile fell from 12.85 to 1.13 s. [How it was measured](#removing-the-database-bottleneck).
-- **Clique duplo não compra duas vezes.** Cada tentativa tem uma chave única, e repetir devolve o mesmo pedido.
-- **Aguenta quedas.** Em 5 testes com 5.000 pessoas, uma das APIs foi morta no meio da venda, cortando mais de mil compras. O Nginx refez todas em outra cópia, e ninguém recebeu erro. Com o RabbitMQ parado, as vendas continuaram.
-- **Lista de espera.** Se um pagamento é recusado, o ingresso vai direto para o próximo da fila.
-- **Tudo ao vivo.** Estoque, posição na fila e situação do pedido mudam na tela sem recarregar.
+- **A double click does not buy twice.** Each attempt has a unique key, and repeating it returns the same order.
+- **It survives failures.** In 5 tests with 5,000 people, one of the APIs was killed in the middle of the sale, cutting off more than a thousand purchases. Nginx repeated all of them on another copy, and nobody got an error. With RabbitMQ down, sales went on.
+- **Waitlist.** If a payment is declined, the ticket goes straight to the next person in line.
+- **Everything live.** Tickets left, place in line and order status change on the screen without reloading.
 
-## Telas
+## Screens
 
-| Eventos | Compra |
+| Events | Purchase |
 |---|---|
-| ![Lista de eventos](docs/imagens/eventos.png) | ![Compra de ingresso](docs/imagens/compra.png) |
+| ![List of events](docs/imagens/eventos.png) | ![Buying a ticket](docs/imagens/compra.png) |
 
-**Lista de espera**
+**Waitlist**
 
-![Posição na lista de espera](docs/imagens/espera.png)
+![Place on the waitlist](docs/imagens/espera.png)
 
-**No celular, em tema escuro**
+**On a phone, in the dark theme**
 
-![Telas no celular](docs/imagens/celular.png)
+![Phone screens](docs/imagens/celular.png)
 
 Each event gets its own poster, drawn from its name: colors and drawing are always the same for the same name, and no image needs to be uploaded.
 
-## Tecnologias
+## Technologies
 
-| Parte | Tecnologia | Para quê |
+| Part | Technology | What for |
 |---|---|---|
-| API | Python 3.13, FastAPI, SQLAlchemy (async) | Reservas, lista de espera e atualizações ao vivo (SSE) |
-| Banco | PostgreSQL 17, Alembic | Estoque e pedidos; é quem garante a venda correta |
-| Fila | RabbitMQ 4 | Pagamentos em segundo plano, com novas tentativas |
-| Entrada | Nginx | Distribui entre 4 cópias da API e entrega o site |
-| Site | React 19, TypeScript, Vite | Telas de compra e painel ao vivo |
+| API | Python 3.13, FastAPI, SQLAlchemy (async) | Reservations, waitlist and live updates (SSE) |
+| Database | PostgreSQL 17, Alembic | Stock and orders; it is what guarantees a correct sale |
+| Queue | RabbitMQ 4 | Payments in the background, with retries |
+| Entrance | Nginx | Spreads requests over 4 copies of the API and serves the site |
+| Site | React 19, TypeScript, Vite | Purchase screens and live panel |
 | Metrics | Prometheus, Grafana | Shows where the system struggles during a sale |
-| Testes | pytest, Vitest, k6 | Regras, telas e carga |
-| Ambiente | Docker Compose | Sobe tudo com um comando |
+| Tests | pytest, Vitest, k6 | Rules, screens and load |
+| Environment | Docker Compose | Starts everything with one command |
 
-O pagamento é **simulado**: demora um pouco, recusa 10% e falha temporariamente em 10% das vezes. Nenhum dado de cartão é pedido.
+Payment is **simulated**: it takes a moment, declines 10% and fails temporarily 10% of the time. No card details are ever asked for.
 
-## Como rodar
+## How to run
 
-**Você precisa de:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto. Para os testes e os eventos de exemplo, também do [uv](https://docs.astral.sh/uv/).
+**You need:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) open. For the tests and the sample events, also [uv](https://docs.astral.sh/uv/).
 
-1. Na pasta do projeto, suba tudo. Na primeira vez, leva alguns minutos:
+1. In the project folder, start everything. The first time takes a few minutes:
 
    ```powershell
    docker compose up -d --build --wait
    ```
 
-2. Crie alguns eventos de exemplo:
+2. Create some sample events:
 
    ```powershell
    uv run python carga/exemplos.py
    ```
 
-3. Abra **http://localhost:8010**.
+3. Open **http://localhost:8010**.
 
-| Endereço | O que é |
+| Address | What it is |
 |---|---|
 | http://localhost:8010 | Site |
-| http://localhost:8010/live | Painel ao vivo do evento mais novo |
-| http://localhost:8010/api/docs | Documentação interativa da API |
-| http://localhost:15672 | Painel do RabbitMQ (usuário e senha `tickets`, só para uso local) |
+| http://localhost:8010/live | Live panel of the newest event |
+| http://localhost:8010/api/docs | Interactive API documentation |
+| http://localhost:15672 | RabbitMQ panel (user and password `tickets`, for local use only) |
 
-Para parar, sem perder os dados:
+To stop without losing data:
 
 ```powershell
 docker compose down
 ```
 
-## Veja a disputa acontecendo
+## Watch the rush happen
 
-Deixe o painel ao vivo aberto e, em um terminal, solte 5.000 compradores sobre 500 ingressos:
+Keep the live panel open and, in a terminal, release 5,000 buyers on 500 tickets:
 
 ```powershell
 $env:COMPRADORES=5000; $env:INGRESSOS=500; $env:ESPERA=1; docker compose run --rm k6
 ```
 
-O painel troca sozinho para o evento do teste. No fim, a linha `AUDITORIA FINAL` mostra se estoque, pedidos e cobranças fecham.
+The panel switches to the test event by itself. At the end, the line `AUDITORIA FINAL` (final audit) shows whether stock, orders and charges add up.
 
-| Variável | O que muda | Padrão |
+| Variable | What it changes | Default |
 |---|---|---|
-| `COMPRADORES` | Pessoas comprando ao mesmo tempo | 1000 |
-| `INGRESSOS` | Ingressos do evento | 500 |
-| `ESPERA` | `1`: quem fica de fora entra na lista de espera | 0 |
-| `CLIQUES` | `2`: todos dão clique duplo | 1 |
+| `COMPRADORES` | People buying at the same time | 1000 |
+| `INGRESSOS` | Tickets of the event | 500 |
+| `ESPERA` | `1`: whoever is left out joins the waitlist | 0 |
+| `CLIQUES` | `2`: everybody double-clicks | 1 |
 
-Se faltar memória ou CPU, comece com 1.000 compradores.
+If memory or CPU runs short, start with 1,000 buyers.
 
 ## Metrics
 
@@ -114,38 +114,38 @@ Open **http://localhost:3000**, start a sale as shown above and watch it. The da
 docker compose --profile metrics stop prometheus grafana
 ```
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart LR
-    P[Compradores] --> N[Nginx]
-    N --> A[API<br/>4 cópias]
-    A -->|reserva + pedido| B[(PostgreSQL)]
-    B --> R[Rotinas]
-    R -->|publica pedidos| Q[[RabbitMQ]]
+    P[Buyers] --> N[Nginx]
+    N --> A[API<br/>4 copies]
+    A -->|reservation + order| B[(PostgreSQL)]
+    B --> R[Routines]
+    R -->|publish orders| Q[[RabbitMQ]]
     Q --> W[Worker]
-    W -->|cobra| G[Pagamento<br/>simulado]
-    W -->|confirma ou devolve| B
-    R -->|expira reservas e estorna| B
+    W -->|charges| G[Simulated<br/>payment]
+    W -->|confirms or returns| B
+    R -->|expire reservations and refund| B
 ```
 
-1. **Reserva:** a API junta as compras que chegam ao mesmo tempo e grava estoque e pedidos em uma única transação. A pessoa sabe na hora se conseguiu.
-2. **Pagamento:** as rotinas publicam o pedido no RabbitMQ, e o worker faz a cobrança. Se o pagamento falhar, ele tenta de novo até 5 vezes.
-3. **Resultado:** o pedido é confirmado. Se o pagamento for recusado ou o prazo de 2 minutos acabar, o ingresso vai para o primeiro da lista de espera ou volta ao estoque.
+1. **Reservation:** the API gathers the purchases that arrive at the same time and writes stock and orders in a single transaction. People know right away whether they got a ticket.
+2. **Payment:** the routines publish the order to RabbitMQ, and the worker makes the charge. If payment fails, it tries again up to 5 times.
+3. **Result:** the order is confirmed. If payment is declined or the 2-minute deadline passes, the ticket goes to the first person on the waitlist or back on sale.
 
-## Resultados
+## Results
 
-Compradores simultâneos disputando 500 ingressos. Tudo roda na mesma máquina, inclusive o gerador de carga (i5-12450HX, 16 GB de RAM, Docker Desktop no Windows).
+Simultaneous buyers competing for 500 tickets. Everything runs on the same machine, including the load generator (i5-12450HX, 16 GB of RAM, Docker Desktop on Windows).
 
-| Versão | Compradores | Vendidos a mais | p95 |
+| Version | Buyers | Oversold | p95 |
 |---|---|---|---|
-| Ingênua: lê, calcula e grava | 5.000 | **4.500** | 25,05 s |
-| UPDATE atômico | 5.000 | 0 | 8,90 s |
-| Com chave por tentativa | 5.000 | 0 | 13,53 s |
-| 4 APIs com Nginx, compra em um comando | 5.000 | 0 | 7,18 s |
-| Com lista de espera (atual), sem ninguém entrar nela | 5.000 | 0 | 4,55 e 5,04 s |
+| Naive: reads, calculates and writes | 5,000 | **4,500** | 25.05 s |
+| Atomic UPDATE | 5,000 | 0 | 8.90 s |
+| With a key per attempt | 5,000 | 0 | 13.53 s |
+| 4 APIs behind Nginx, purchase in one statement | 5,000 | 0 | 7.18 s |
+| With the waitlist, nobody joining it | 5,000 | 0 | 4.55 and 5.04 s |
 
-O p95 é o tempo em que 95% das requisições foram respondidas. Ele varia bastante entre rodadas e com o que mais estiver aberto no computador. Os métodos e as medições completas estão em [cenarios.md](docs/cenarios.md).
+The p95 is the time within which 95% of the requests were answered. It varies a lot between rounds and with whatever else is open on the computer. The methods and full measurements are in [cenarios.md](docs/cenarios.md).
 
 ### Removing the database bottleneck
 
@@ -164,9 +164,9 @@ Splitting the stock removed the lock but exposed the next limit: one disk confir
 bash carga/benchmark.sh 5 atomico sharded batched redis   # about 12 minutes
 ```
 
-## Testes
+## Tests
 
-Regras do backend, com os serviços rodando (usam um banco separado; rode uma execução por vez):
+Backend rules, with the services running (they use a separate database; run one at a time):
 
 ```powershell
 uv run pytest
@@ -181,14 +181,14 @@ npm --prefix frontend ci
 npm --prefix frontend test
 ```
 
-Cenários de falha, no Git Bash. Derrubam e religam partes do sistema durante a venda:
+Failure scenarios, in Git Bash. They take parts of the system down and back up during the sale:
 
 ```bash
-bash carga/cenarios.sh             # todos
-bash carga/cenarios.sh api-morta   # só um
+bash carga/cenarios.sh             # all
+bash carga/cenarios.sh api-morta   # just one
 ```
 
-No GitHub, cada mudança passa por estilo, testes, uma venda simulada com o sistema inteiro e buscas por falhas de segurança (`.github/workflows`). Antes de enviar, confira o estilo:
+On GitHub, every change goes through style, tests, a simulated sale with the whole system and searches for security flaws (`.github/workflows`). Before pushing, check the style:
 
 ```powershell
 uv run ruff check .
@@ -201,46 +201,50 @@ Security, with everything running. It attacks the local copy as a visitor would:
 uv run python carga/security.py
 ```
 
-## Desenvolver só o site
+## Working only on the site
 
-Um servidor simulado permite mexer nas telas sem Docker:
+A simulated server lets you change the screens without Docker:
 
 ```powershell
 npm --prefix frontend ci
 npm --prefix frontend run demo
 ```
 
-## Estrutura
+## Structure
+
+The first files were written in Portuguese, so some names still are.
 
 ```
-app/          API, worker e rotinas
-  compras.py    regra de compra e as versões comparadas
+app/          API, worker and routines
+  compras.py    purchase rule and the versions compared
   batching.py   purchases written in groups (the default)
   stock.py      free tickets, and the stock split into shards
   gate.py       Redis in front of the database (optional)
-  espera.py     lista de espera
-  pagamentos.py confirmação, recusa, expiração e estorno
-  ao_vivo.py    atualizações das telas
+  espera.py     waitlist
+  pagamentos.py confirmation, refusal, expiration and refund
+  ao_vivo.py    screen updates
   metrics.py    numbers collected by Prometheus
-carga/        testes de carga, cenários de falha e eventos de exemplo
-docs/         contrato da API, decisões, problemas e cenários
-frontend/     site em React
+carga/        load tests, failure scenarios and sample events
+docs/         API contract, decisions, problems and scenarios
+frontend/     React site
   look.ts       colors and drawing of each poster
   Hall.tsx      the audience of the live panel
-migracoes/    mudanças no banco
+migracoes/    database changes
 monitoring/   Prometheus settings and the Grafana dashboard
-nginx/        entrada e distribuição entre as APIs
-tests/        testes do backend
+nginx/        entrance and distribution among the APIs
+tests/        backend tests
 ```
 
-## Documentação
+## Documentation
 
-- [Contrato da API](docs/api.md)
-- [Cenários testados](docs/cenarios.md): o que foi simulado e o resultado
-- [Problemas encontrados](docs/problemas.md): o que deu errado, por quê e como foi resolvido
-- [Decisões](docs/decisoes.md): o que foi escolhido e o que se perde
+Partly in Portuguese:
 
-## Próximos passos
+- [API contract](docs/api.md)
+- [Tested scenarios](docs/cenarios.md): what was simulated and the result
+- [Problems found](docs/problemas.md): what went wrong, why and how it was solved
+- [Decisions](docs/decisoes.md): what was chosen and what is lost
+
+## Next steps
 
 - HTTPS, and passwords other than the example ones, before putting it on the internet
-- Login e pagamento de verdade: hoje qualquer pessoa pode criar eventos, e o comprador é só um nome
+- Real login and payment: today anyone can create events, and the buyer is just a name
