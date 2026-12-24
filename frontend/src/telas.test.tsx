@@ -26,7 +26,7 @@ class FonteFalsa extends EventTarget {
   }
 }
 
-type Envio = { url: string; chave: string; corpo: { comprador: string } }
+type Envio = { url: string; chave: string; corpo: { comprador: string; seat?: number } }
 let envios: Envio[]
 let respostas: (() => Response)[]
 let evento: Evento
@@ -39,7 +39,8 @@ const cair = () => {
   throw new TypeError('Failed to fetch')
 }
 const resumo = (parte: Partial<Resumo>): Resumo => ({
-  evento_id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, reservados: 0, confirmados: 7,
+  evento_id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, reservados: 0, confirmados: 7, seated: false,
+  seats_paid: [], seats_held: [],
   recusados: 0, expirados: 0, em_espera: 0, desistencias: 0, ultimos: [], ...parte,
 })
 
@@ -49,8 +50,8 @@ beforeEach(() => {
   FonteFalsa.abertas = []
   envios = []
   respostas = []
-  evento = { id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, em_espera: 0 }
-  pedido = { pedido_id: 42, evento_id: 7, status: 'reservado', expira_em: null, posicao: null }
+  evento = { id: 7, nome: 'Show', capacidade: 10, disponiveis: 3, seated: false, em_espera: 0 }
+  pedido = { pedido_id: 42, evento_id: 7, status: 'reservado', expira_em: null, seat: null, posicao: null }
   vi.stubGlobal('fetch', async (url: string, opcoes?: RequestInit) => {
     if (opcoes?.method === 'POST') {
       const chave = new Headers(opcoes.headers).get('Idempotency-Key')!
@@ -204,4 +205,80 @@ test('my tickets lists the orders made in this tab, and one missing order hides 
   await abrir('/my-tickets')
   expect([...caixa.querySelectorAll('.stub a')].map((a) => a.getAttribute('href'))).toEqual(['/orders/42'])
   expect(caixa.textContent).toContain('Reserved')
+})
+
+const pick = (seat: number) =>
+  act(async () => {
+    caixa
+      .querySelector(`[data-seat="${seat}"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+const field = (id: string) => caixa.querySelector<HTMLSelectElement>(`#${id}`)!
+const choose = (id: string, value: string) =>
+  act(async () => {
+    field(id).value = value
+    field(id).dispatchEvent(new Event('change', { bubbles: true }))
+  })
+
+test('choosing a seat: taken ones are refused, and the loser picks another with a new key', async () => {
+  evento = { ...evento, seated: true }
+  pedido = { ...pedido, seat: 5 }
+  respostas = [json(409, { code: 'seat_taken' }), json(201, pedido)]
+  await abrir('/events/7')
+  await receber('resumo', resumo({ seated: true, seats_paid: [1], seats_held: [2] }))
+  await digitar('Ana')
+  await pick(1)
+  expect(field('seat').value).toBe('')
+  await clicar('Buy ticket') // nothing chosen: nothing is sent
+  expect(envios).toHaveLength(0)
+
+  await pick(4)
+  await clicar('Buy seat B2')
+  expect(caixa.textContent).toContain('Someone got that seat first')
+  await pick(5)
+  await clicar('Buy seat B3')
+  expect(envios.map((e) => e.corpo.seat)).toEqual([4, 5])
+  expect(envios[0]!.chave).not.toBe(envios[1]!.chave)
+  expect(caixa.querySelector('.ticket-seat')!.textContent).toBe('Row BSeat 3')
+})
+
+test('the fields offer the same choice as the map, and a seat sold meanwhile is given up', async () => {
+  evento = { ...evento, seated: true }
+  await abrir('/events/7')
+  await receber('resumo', resumo({ seated: true, seats_paid: [1, 2, 3] }))
+  expect(field('row').options[1]!.disabled).toBe(true) // row A is full
+  await choose('row', '1')
+  const seat = Number(field('seat').value)
+  expect(caixa.querySelector(`[data-seat="${seat}"]`)!.classList).toContain('mine')
+  await receber('resumo', resumo({ seated: true, seats_paid: [1, 2, 3], seats_held: [seat] }))
+  expect(caixa.textContent).toContain('has just been taken')
+  expect(field('row').value).toBe('')
+})
+
+test('without an answer, the chosen seat is kept even if the map says it is taken', async () => {
+  evento = { ...evento, seated: true }
+  respostas = [cair, json(200, { ...pedido, seat: 4 })]
+  await abrir('/events/7')
+  await receber('resumo', resumo({ seated: true }))
+  await digitar('Ana')
+  await pick(4)
+  await clicar('Buy seat B2')
+  // It is taken by her own first try.
+  await receber('resumo', resumo({ seated: true, seats_held: [4] }))
+  await act(async () => raiz.unmount())
+  await abrir('/events/7')
+  await receber('resumo', resumo({ seated: true, seats_held: [4] }))
+  await clicar('Try again')
+  expect(envios.map((e) => e.corpo.seat)).toEqual([4, 4])
+  expect(envios[0]!.chave).toBe(envios[1]!.chave)
+  expect(caixa.querySelector('h1')!.textContent).toBe('Reserved')
+})
+
+test('the live panel marks the seats people chose', async () => {
+  await abrir('/live/7')
+  await receber('resumo', resumo({ seated: true, seats_paid: [9], seats_held: [2] }))
+  const dots = [...caixa.querySelectorAll('.seat')].map((d) => d.getAttribute('class'))
+  expect(dots.indexOf('seat paid')).toBe(8)
+  expect(dots.indexOf('seat held')).toBe(1)
+  expect(dots.filter((d) => d === 'seat')).toHaveLength(8)
 })

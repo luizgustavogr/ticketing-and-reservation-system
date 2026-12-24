@@ -25,11 +25,18 @@ def test_invalid_buyer_is_refused(path, buyer):
         r'{"nome":"\ud800","capacidade":1}',
         '{"nome":"a","capacidade":1e400}',
         '{"nome":"a","capacidade":0}',
+        '{"nome":"a","capacidade":601,"seated":true}',
         "[" * 5000,
     ],
 )
 def test_invalid_event_is_refused(body):
     assert client.post("/eventos", content=body, headers=JSON).status_code in (400, 422)
+
+
+@pytest.mark.parametrize("seat", [0, -1, 601, "A1", 1.5])
+def test_invalid_seat_is_refused(seat):
+    body = {"comprador": "ana", "seat": seat}
+    assert client.post("/eventos/1/compras", json=body, headers=KEY).status_code == 422
 
 
 @pytest.mark.parametrize("key", [None, "", "x" * 101, "é"])

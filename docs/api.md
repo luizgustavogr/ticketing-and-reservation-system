@@ -20,13 +20,17 @@ não há dados de cartão em nenhum momento.
 ## Objetos
 
 ```ts
-type Evento = { id: number; nome: string; capacidade: number; disponiveis: number; em_espera: number }
+type Evento = {
+  id: number; nome: string; capacidade: number; disponiveis: number; em_espera: number
+  seated: boolean // numbered seats, or general admission
+}
 
 type Pedido = {
   pedido_id: number
   evento_id: number
   status: 'em_espera' | 'reservado' | 'confirmado' | 'recusado' | 'expirado' | 'desistiu'
   expira_em: string | null // ISO 8601; null enquanto está em espera
+  seat: number | null      // from 1, closest to the stage; null in general admission or on the waitlist
   posicao: number | null   // 1 = próximo da fila; null fora da espera
 }
 
@@ -34,6 +38,7 @@ type Resumo = {
   evento_id: number; nome: string; capacidade: number; disponiveis: number
   reservados: number; confirmados: number; recusados: number; expirados: number
   em_espera: number; desistencias: number
+  seated: boolean; seats_paid: number[]; seats_held: number[] // both empty in general admission
   ultimos: { pedido_id: number; status: Pedido['status'] }[] // 10 mais recentes, sem nomes
 }
 ```
@@ -44,8 +49,8 @@ type Resumo = {
 |---|---|
 | `GET /eventos?limite=20` | 200 `Evento[]`, do mais novo para o mais antigo |
 | `GET /eventos/{id}` | 200 `Evento`; 404 |
-| `POST /eventos` `{nome, capacidade}` | 201 `Evento` |
-| `POST /eventos/{id}/compras` `{comprador}` | 201 `Pedido` novo; 200 repetição, mesmo `Pedido`; 409 esgotado; 503 muita procura |
+| `POST /eventos` `{nome, capacidade, seated?}` | 201 `Evento`. With `seated: true`, at most 600 tickets |
+| `POST /eventos/{id}/compras` `{comprador, seat?}` | 201 `Pedido` novo; 200 repetição, mesmo `Pedido`; 409 esgotado; 409 with `"code": "seat_taken"` if someone else has the seat; 422 without a seat in a seated event, or with one in general admission; 503 muita procura |
 | `POST /eventos/{id}/espera` `{comprador}` | 201 `Pedido` em espera; 200 repetição; 409 ainda há ingressos, é só comprar; 503 muita procura |
 | `GET /pedidos/{id}` | 200 `Pedido`; 404 |
 | `POST /pedidos/{id}/desistir` | 200 `Pedido` com `desistiu`; 409 não está mais em espera; 404 pedido inexistente ou chave errada |
@@ -61,7 +66,7 @@ Cabeçalho obrigatório em `compras`, `espera` e `desistir`: um código aleatór
 - Se a rede falhar, repita **com a mesma chave**: o mesmo pedido volta, sem comprar de novo.
 - Para uma nova compra, gere uma chave nova.
 - Em `desistir`, envie a chave usada para criar o pedido. Ela prova que o pedido é seu.
-- Usar uma chave com outro comprador ou evento retorna 422.
+- Usar uma chave com outro comprador ou evento retorna 422. The same goes for another seat: choosing again is a new attempt.
 
 ## Ao vivo (SSE)
 

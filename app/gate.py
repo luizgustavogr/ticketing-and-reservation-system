@@ -60,7 +60,9 @@ class Gate:
         self.redis = Redis(connection_pool=pool)
         self._enter = self.redis.register_script(_ENTER)
 
-    async def buy(self, event_id: int, buyer: str, key: str) -> tuple[Row[Any], bool]:
+    async def buy(
+        self, event_id: int, buyer: str, key: str, seat: int | None = None
+    ) -> tuple[Row[Any], bool]:
         try:
             answer = await self._enter(keys=_names(event_id), args=[key])
             if answer == UNKNOWN:
@@ -75,7 +77,7 @@ class Gate:
             answer = GO
         if answer == SOLD_OUT:
             raise Esgotado
-        return await self.batcher.buy(event_id, buyer, key)
+        return await self.batcher.buy(event_id, buyer, key, seat)
 
     async def _load(self, event_id: int) -> None:
         left, keys = _names(event_id)

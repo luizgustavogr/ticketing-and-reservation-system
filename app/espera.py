@@ -10,14 +10,24 @@ o último ingresso volta ao estoque, e ficaria esperando com ingresso sobrando.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import func, insert, literal, select, update
+from sqlalchemy import Row, func, insert, literal, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.compras import PRAZO_DA_RESERVA, EventoNaoEncontrado, conferir_dono
 from app.modelos import Evento, Pedido, Status
+from app.seats import best_free
 from app.stock import AVAILABLE
+
+_PROMOTE = text(
+    f"""
+    UPDATE pedidos p
+    SET status = '{Status.RESERVADO.value}', expira_em = :expires, seat = given.seat
+    FROM unnest(CAST(:orders AS int[]), CAST(:seats AS int[])) AS given (id, seat)
+    WHERE p.id = given.id
+    """
+)
 
 
 class HaIngressos(Exception):
@@ -90,10 +100,13 @@ async def entrar_na_espera(
     return conferir_dono(atual.Pedido, evento_id, comprador), None
 
 
-async def _travar_evento(sessao: AsyncSession, evento_id: int) -> None:
-    await sessao.execute(
-        select(Evento.id).where(Evento.id == evento_id).with_for_update(key_share=True)
+async def _travar_evento(sessao: AsyncSession, evento_id: int) -> Row:
+    linha = await sessao.execute(
+        select(Evento.seated, Evento.capacidade)
+        .where(Evento.id == evento_id)
+        .with_for_update(key_share=True)
     )
+    return linha.one()
 
 
 async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: int) -> None:
@@ -101,7 +114,7 @@ async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: i
 
     Não faz commit: precisa valer junto com a mudança do pedido que devolveu.
     """
-    await _travar_evento(sessao, evento_id)
+    evento = await _travar_evento(sessao, evento_id)
     proximos = (
         await sessao.scalars(
             select(Pedido.id)
@@ -113,11 +126,16 @@ async def devolver_ingressos(sessao: AsyncSession, evento_id: int, quantidade: i
     if proximos:
         # publicado_em continua vazio, então as rotinas enviam o pedido ao pagamento
         # do mesmo jeito que uma compra comum.
+        seats = [None] * len(proximos)
+        if evento.seated:  # the first in line gets the one closest to the stage
+            seats = await best_free(sessao, evento_id, evento.capacidade, len(proximos))
         await sessao.execute(
-            update(Pedido)
-            .where(Pedido.id.in_(proximos))
-            .values(status=Status.RESERVADO, expira_em=datetime.now(UTC) + PRAZO_DA_RESERVA)
-            .execution_options(synchronize_session=False)
+            _PROMOTE,
+            {
+                "expires": datetime.now(UTC) + PRAZO_DA_RESERVA,
+                "orders": list(proximos),
+                "seats": list(seats),
+            },
         )
     if sobra := quantidade - len(proximos):
         await sessao.execute(

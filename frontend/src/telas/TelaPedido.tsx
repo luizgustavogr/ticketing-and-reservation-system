@@ -6,8 +6,9 @@ import { formatarTempo, segundosRestantes } from '../contagem'
 import { Barcode, Line } from '../Ticket'
 import { useAgora, useAoVivo, useTitulo } from '../ganchos'
 import { PosterArt, posterColors } from '../Poster'
+import { rowLetter, arrange } from '../seats'
 import { chaveDoPedido } from '../tentativas'
-import { ehFinal, NOME_DO_STATUS, type Pedido, type Status } from '../tipos'
+import { ehFinal, holdsTicket, NOME_DO_STATUS, type Evento, type Pedido, type Status } from '../tipos'
 
 const EXPLICACAO: Record<Status, string> = {
   em_espera: 'When a ticket comes back and it is your turn, it will be reserved for you.',
@@ -20,7 +21,7 @@ const EXPLICACAO: Record<Status, string> = {
 
 export function TelaPedido({ id }: { id: number }) {
   const [inicial, setInicial] = useState<Pedido | null>(null)
-  const [eventName, setEventName] = useState('')
+  const [event, setEvent] = useState<Evento | null>(null)
   const [diferenca, setDiferenca] = useState(0)
   const [naoExiste, setNaoExiste] = useState(false)
   const [desistido, setDesistido] = useState<Pedido | null>(null)
@@ -51,13 +52,18 @@ export function TelaPedido({ id }: { id: number }) {
   useEffect(() => {
     if (eventId === undefined) return
     const control = new AbortController()
-    // Only decorates the ticket: without the name, everything else still works.
+    // Name, drawing and seat: without them, everything else still works.
     buscarEvento(eventId, control.signal)
-      .then((event) => setEventName(event.nome))
+      .then(setEvent)
       .catch(() => {})
     return () => control.abort()
   }, [eventId])
 
+  const eventName = event?.nome ?? ''
+  const seat =
+    event && pedido?.seat && holdsTicket(pedido.status)
+      ? arrange(event.capacidade)[pedido.seat - 1]
+      : undefined
   const agora = useAgora(status === 'reservado')
   const titulo = status ? NOME_DO_STATUS[status] : 'Loading…'
   useTitulo(`${titulo}: order ${id}`)
@@ -118,6 +124,16 @@ export function TelaPedido({ id }: { id: number }) {
         {status && !ehFinal(status) && <SinalDaConexao conexao={conexao} />}
       </div>
       <div className="ingresso-canhoto">
+        {seat && (
+          <p className="ticket-seat">
+            <span>
+              Row <strong>{rowLetter(seat.row)}</strong>
+            </span>
+            <span>
+              Seat <strong>{seat.number}</strong>
+            </span>
+          </p>
+        )}
         <Barcode order={id} valid={status === 'confirmado'} />
         <p className="pedido-numero">Order {id}</p>
         <p role="alert" className="aviso">

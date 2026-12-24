@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -18,6 +18,10 @@ class Status(StrEnum):
     DESISTIU = "desistiu"  # saiu da lista de espera
 
 
+# In these situations the order holds a ticket, and its seat if there is one.
+HOLDS_TICKET = (Status.RESERVADO, Status.CONFIRMADO)
+
+
 class Evento(Base):
     __tablename__ = "eventos"
     __table_args__ = (CheckConstraint("disponiveis >= 0", name="ck_disponiveis_nao_negativo"),)
@@ -28,6 +32,8 @@ class Evento(Base):
     # Not the whole stock: most of it is in StockShard. See app/stock.py.
     disponiveis: Mapped[int]
     versao: Mapped[int] = mapped_column(server_default="0")
+    # With numbered seats, or general admission. See app/seats.py.
+    seated: Mapped[bool] = mapped_column(server_default=false())
 
 
 class StockShard(Base):
@@ -49,6 +55,8 @@ class Pedido(Base):
     comprador: Mapped[str] = mapped_column(String(100))
     chave_idempotencia: Mapped[str] = mapped_column(String(100), unique=True)
     status: Mapped[str] = mapped_column(String(20), default=Status.RESERVADO)
+    # Empty in general admission and while on the waitlist.
+    seat: Mapped[int | None]
     # Vazio enquanto está em espera.
     expira_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Vazio = ainda falta enviar ao RabbitMQ (padrão outbox).

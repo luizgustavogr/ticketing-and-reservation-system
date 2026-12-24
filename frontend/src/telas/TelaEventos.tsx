@@ -21,7 +21,7 @@ function state(e: Evento) {
     return e.em_espera ? `${numero(e.em_espera)} on the waitlist` : 'Waitlist open'
   }
   const left = `${numero(e.disponiveis)} of ${numero(e.capacidade)}`
-  return e.disponiveis <= e.capacidade * 0.1 ? `Last tickets: ${left}` : `${left} available`
+  return e.disponiveis <= e.capacidade * 0.1 ? `Last tickets: ${left}` : `${left} available${e.seated ? ', choose your seat' : ''}`
 }
 
 function Featured({ event }: { event: Evento }) {

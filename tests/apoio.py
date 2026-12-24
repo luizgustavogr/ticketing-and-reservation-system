@@ -21,9 +21,9 @@ async def abrir_conexoes():
         await conexao.close()
 
 
-async def novo_evento(capacidade, shards=0):
+async def novo_evento(capacidade, shards=0, seated=False):
     async with criar_sessao() as sessao:
-        return (await create_event(sessao, "Teste", capacidade, shards)).id
+        return (await create_event(sessao, "Teste", capacidade, shards, seated)).id
 
 
 async def buy(evento_id, chave=None):

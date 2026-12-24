@@ -14,6 +14,7 @@ export class ErroDaApi extends Error {
 export type Resultado =
   | { tipo: 'pedido'; pedido: Pedido }
   | { tipo: 'esgotado' }
+  | { tipo: 'seat-taken' }
   | { tipo: 'ha-ingressos' }
   /** Não se sabe se funcionou. Repetir com a mesma chave é seguro. */
   | { tipo: 'incerto'; mensagem: string }
@@ -31,6 +32,9 @@ function lerDetalhe(corpo: unknown): string | null {
 
 export function interpretar(acao: Acao, status: number, corpo: unknown): Resultado {
   if (status === 200 || status === 201) return { tipo: 'pedido', pedido: corpo as Pedido }
+  if (status === 409 && (corpo as { code?: unknown } | null)?.code === 'seat_taken') {
+    return { tipo: 'seat-taken' }
+  }
   if (status === 409) return { tipo: acao === 'compras' ? 'esgotado' : 'ha-ingressos' }
   if (status === 503) {
     return { tipo: 'incerto', mensagem: 'Demand is very high right now. Try again in a moment.' }
@@ -59,14 +63,15 @@ export async function pedirIngresso(
   acao: Acao,
   eventoId: number,
   comprador: string,
+  seat: number | null = null,
 ): Promise<Resultado> {
-  const chave = iniciarTentativa(acao, eventoId, comprador)
+  const chave = iniciarTentativa(acao, eventoId, comprador, seat)
   let resultado: Resultado
   try {
     const resposta = await fetch(`/api/eventos/${eventoId}/${acao}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': chave },
-      body: JSON.stringify({ comprador }),
+      body: JSON.stringify(seat === null ? { comprador } : { comprador, seat }),
       signal: AbortSignal.timeout(LIMITE_MS),
     })
     const corpo: unknown = await resposta.json().catch(() => null)

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { perSecond, WINDOW } from './pace'
 import { lookOf, PALETTES } from './look'
-import { arrange, HALL, occupancy, seatCount } from './seats'
+import { arrange, HALL, occupancy, rowsOf, seatCount, seatName, seatRadius } from './seats'
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -51,4 +51,19 @@ test('the pace ignores returned tickets and spreads a gap over its seconds', () 
   ]
   expect(perSecond(samples, 104).slice(-4)).toEqual([30, 0, 10, 10])
   expect(perSecond([], 104)).toHaveLength(WINDOW)
+})
+
+test('every seat has its own name, and dots never touch', () => {
+  for (const capacity of [1, 2, 10, 60, 347, 600]) {
+    const names = Array.from({ length: capacity }, (_, i) => seatName(i + 1, capacity))
+    expect(new Set(names).size).toBe(capacity)
+    expect(names.every((name) => /^[A-Z][1-9]\d*$/.test(name))).toBe(true)
+    expect(rowsOf(capacity).flat()).toHaveLength(capacity)
+    const [seats, radius] = [arrange(capacity), seatRadius(capacity)]
+    for (const [i, a] of seats.entries()) {
+      for (const b of seats.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * radius)
+      }
+    }
+  }
 })

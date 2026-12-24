@@ -10,19 +10,27 @@ const eventos = []
 const pedidos = []
 const porChave = new Map()
 
-const criarEvento = (nome, capacidade) => {
-  const evento = { id: eventos.length + 1, nome, capacidade, disponiveis: capacidade }
+const criarEvento = (nome, capacidade, seated = false) => {
+  const evento = { id: eventos.length + 1, nome, capacidade, disponiveis: capacidade, seated }
   eventos.push(evento)
   return evento
 }
 const doEvento = (id, status) =>
   pedidos.filter((p) => p.evento_id === id && (!status || p.status === status))
+const seatsOf = (id, status) => doEvento(id, status).flatMap((p) => p.seat ?? [])
+const freeSeat = (e) => {
+  if (!e.seated) return null
+  const taken = [...seatsOf(e.id, 'reservado'), ...seatsOf(e.id, 'confirmado')]
+  const free = Array.from({ length: e.capacidade }, (_, i) => i + 1).filter((s) => !taken.includes(s))
+  return free[Math.floor(Math.random() * free.length)]
+}
 const verEvento = (e) => ({ ...e, em_espera: doEvento(e.id, 'em_espera').length })
 const verPedido = (p) => ({
   pedido_id: p.id,
   evento_id: p.evento_id,
   status: p.status,
   expira_em: p.expira_em,
+  seat: p.seat,
   posicao:
     p.status === 'em_espera'
       ? doEvento(p.evento_id, 'em_espera').findIndex((o) => o.id === p.id) + 1
@@ -35,6 +43,9 @@ const verResumo = (e) => {
     nome: e.nome,
     capacidade: e.capacidade,
     disponiveis: e.disponiveis,
+    seated: e.seated,
+    seats_paid: seatsOf(e.id, 'confirmado'),
+    seats_held: seatsOf(e.id, 'reservado'),
     reservados: contar('reservado'),
     confirmados: contar('confirmado'),
     recusados: contar('recusado'),
@@ -50,7 +61,10 @@ const verResumo = (e) => {
 
 function devolver(evento) {
   const proximo = doEvento(evento.id, 'em_espera')[0]
-  if (proximo) reservar(proximo)
+  if (proximo) {
+    proximo.seat = freeSeat(evento)
+    reservar(proximo)
+  }
   else evento.disponiveis++
 }
 
@@ -70,8 +84,8 @@ function reservar(pedido) {
   )
 }
 
-function criarPedido(evento, comprador, chave, status) {
-  const pedido = { id: pedidos.length + 1, evento_id: evento.id, comprador, chave, status, expira_em: null }
+function criarPedido(evento, comprador, chave, status, seat = null) {
+  const pedido = { id: pedidos.length + 1, evento_id: evento.id, comprador, chave, status, seat, expira_em: null }
   pedidos.push(pedido)
   porChave.set(chave, pedido)
   if (status === 'reservado') {
@@ -81,9 +95,9 @@ function criarPedido(evento, comprador, chave, status) {
   return pedido
 }
 
-criarEvento('Orquestra na praça', 1200)
-criarEvento('Festival de inverno: passaporte de três dias com acampamento', 80)
-criarEvento('Final do campeonato', 500)
+criarEvento('Orchestra in the square', 1200)
+criarEvento('Winter festival: three-day pass with camping', 80)
+criarEvento('Championship final', 500, true)
 for (let i = 0; i < 95; i++) {
   const evento = eventos[1]
   criarPedido(evento, `p${i}`, `inicial-${i}`, evento.disponiveis ? 'reservado' : 'em_espera')
@@ -92,7 +106,7 @@ for (let i = 0; i < 95; i++) {
 setInterval(() => {
   const evento = eventos.at(-1)
   for (let i = 0; i < 6 && evento.disponiveis > 0; i++) {
-    criarPedido(evento, 'multidão', crypto.randomUUID(), 'reservado')
+    criarPedido(evento, 'crowd', crypto.randomUUID(), 'reservado', freeSeat(evento))
   }
 }, 700).unref()
 
@@ -130,11 +144,11 @@ createServer(async (req, res) => {
     return responder(200, eventos.toReversed().slice(0, limite).map(verEvento))
   }
   if (rota === 'POST eventos') {
-    return responder(201, verEvento(criarEvento(corpo.nome, corpo.capacidade)))
+    return responder(201, verEvento(criarEvento(corpo.nome, corpo.capacidade, corpo.seated)))
   }
 
   const item = (recurso === 'eventos' ? eventos : recurso === 'pedidos' ? pedidos : [])[id - 1]
-  if (!item) return responder(404, { detail: 'Não encontrado' })
+  if (!item) return responder(404, { detail: 'Not found' })
   const chave = req.headers['idempotency-key']
 
   switch (rota) {
@@ -147,8 +161,8 @@ createServer(async (req, res) => {
     case 'GET pedidos/id/ao-vivo':
       return abrirSse(req, res, 'pedido', () => verPedido(item))
     case 'POST pedidos/id/desistir':
-      if (item.chave !== chave) return responder(404, { detail: 'Pedido não encontrado' })
-      if (item.status !== 'em_espera') return responder(409, { detail: 'Não está mais em espera' })
+      if (item.chave !== chave) return responder(404, { detail: 'Order not found' })
+      if (item.status !== 'em_espera') return responder(409, { detail: 'No longer on the waitlist' })
       item.status = 'desistiu'
       return responder(200, verPedido(item))
     case 'POST eventos/id/compras':
@@ -158,19 +172,23 @@ createServer(async (req, res) => {
       }
       const existente = porChave.get(chave)
       if (existente) {
-        const mesmo = existente.evento_id === id && existente.comprador === corpo.comprador
+        const mesmo = existente.evento_id === id && existente.comprador === corpo.comprador && existente.seat === (corpo.seat ?? null)
         return mesmo
           ? responder(200, verPedido(existente))
-          : responder(422, { detail: 'Idempotency-Key já usada em outra compra' })
+          : responder(422, { detail: 'Idempotency-Key already used for another order' })
       }
       // O comprador "queda" compra, mas perde a primeira resposta.
       const responderOuCair = (pedido) =>
         corpo.comprador === 'queda' ? req.socket.destroy() : responder(201, verPedido(pedido))
       if (acao === 'compras') {
-        if (item.disponiveis <= 0) return responder(409, { detail: 'Ingressos esgotados' })
-        return responderOuCair(criarPedido(item, corpo.comprador, chave, 'reservado'))
+        if (item.disponiveis <= 0) return responder(409, { detail: 'Sold out' })
+        if (item.seated && !corpo.seat) return responder(422, { detail: 'Choose a seat' })
+        if ([...seatsOf(id, 'reservado'), ...seatsOf(id, 'confirmado')].includes(corpo.seat)) {
+          return responder(409, { detail: 'Seat already taken', code: 'seat_taken' })
+        }
+        return responderOuCair(criarPedido(item, corpo.comprador, chave, 'reservado', corpo.seat ?? null))
       }
-      if (item.disponiveis > 0) return responder(409, { detail: 'Ainda há ingressos' })
+      if (item.disponiveis > 0) return responder(409, { detail: 'Tickets are still available' })
       return responderOuCair(criarPedido(item, corpo.comprador, chave, 'em_espera'))
     }
     default:
