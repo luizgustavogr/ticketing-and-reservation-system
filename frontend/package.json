@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/anybody": "^5.3.1",
-    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
